@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { Check, Languages } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useTolgee } from "@tolgee/react";
@@ -25,17 +24,11 @@ const labels: Record<string, string> = {
 
 export function LanguageSwitcher() {
   const tolgee = useTolgee(["language"]);
-  const tolgeeLang = tolgee.getLanguage() ?? "en";
-  const [language, setLocalLanguage] = useState(tolgeeLang);
+  const language = tolgee.getLanguage() ?? "en";
   const router = useRouter();
-
-  useEffect(() => {
-    setLocalLanguage(tolgeeLang);
-  }, [tolgeeLang]);
 
   const handleChange = async (code: string) => {
     if (code === language) return;
-    setLocalLanguage(code);
     await setLanguage(code);
     await tolgee.changeLanguage(code);
     router.refresh();

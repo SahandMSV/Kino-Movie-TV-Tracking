@@ -3,8 +3,6 @@
 import { Flame } from "lucide-react";
 import { useTranslate } from "@tolgee/react";
 import { backdropUrl, posterUrl } from "@/lib/tmdb/config";
-import { MediaImage } from "@/components/common/media-image";
-import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { glass } from "@/lib/glass";
 import { OverviewBody } from "./overview-body";

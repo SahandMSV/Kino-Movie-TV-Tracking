@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useCallback, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
@@ -49,15 +49,15 @@ export function ImageGalleryModal({
   initialIndex = 0,
   heroSrc = null,
 }: ImageGalleryModalProps) {
-  const [index, setIndex] = useState(initialIndex);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => setMounted(true), []);
-
-  useEffect(() => {
-    if (!open) return;
-    setIndex(Math.min(Math.max(0, initialIndex), Math.max(0, images.length - 1)));
-  }, [open, initialIndex, images.length]);
+  const [index, setIndex] = useState(() =>
+    Math.min(Math.max(0, initialIndex), Math.max(0, images.length - 1)),
+  );
+  // True only after client mount; derived without an effect so SSR renders nothing.
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => typeof window !== "undefined",
+    () => false,
+  );
 
   // Preload current + neighbors when open / index changes
   useEffect(() => {
@@ -99,7 +99,9 @@ export function ImageGalleryModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose, go]);
 
-  if (!mounted || !images.length) return null;
+  // Only mount gallery content while open, so the index re-initializes from
+  // initialIndex whenever the modal is opened.
+  if (!mounted || !open || !images.length) return null;
 
   const current = images[index];
   // First slide: prefer the exact hero URL so the browser cache hits immediately
@@ -123,8 +125,8 @@ export function ImageGalleryModal({
             onClick={onClose}
           />
 
-          <motion.div
-            role='dialog'
+          <motion.dialog
+            open={open}
             aria-modal='true'
             aria-label={`${title} images`}
             initial={{ opacity: 0, y: 10, scale: 0.98 }}
@@ -185,7 +187,6 @@ export function ImageGalleryModal({
                 src={src}
                 alt=''
                 draggable={false}
-                onDragStart={e => e.preventDefault()}
                 className={cn(
                   "max-h-[min(58vh,640px)] max-w-full select-none object-contain",
                   current.kind === "poster" ? "rounded-lg shadow-lg" : "rounded-md",
@@ -227,7 +228,7 @@ export function ImageGalleryModal({
                 </div>
               </div>
             ) : null}
-          </motion.div>
+          </motion.dialog>
         </motion.div>
       ) : null}
     </AnimatePresence>,

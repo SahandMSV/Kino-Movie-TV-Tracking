@@ -27,8 +27,6 @@ export function LoginPanel({ onBack }: LoginPanelProps) {
       toast.success(t("auth.logged_in"), {
         description: t("auth.logged_in_desc"),
       });
-      setEmailOrUsername("");
-      setPassword("");
       router.push("/");
       router.refresh();
     } else if (state.error) {

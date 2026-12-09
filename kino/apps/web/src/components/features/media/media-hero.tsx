@@ -201,6 +201,7 @@ export function MediaHero({
                           href={youtubeWatchUrl(trailer.key)}
                           target='_blank'
                           rel='noopener noreferrer'
+                          aria-label='Watch trailer on YouTube'
                         />
                       }
                     >

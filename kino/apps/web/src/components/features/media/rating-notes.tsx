@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { Star, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { setRatingAndNotes } from "@/lib/actions/tracking";
 import { cn } from "@/lib/utils";
 

@@ -25,16 +25,13 @@ export function SearchModal({ open, onOpenChange }: SearchModalProps) {
 
   useEffect(() => {
     if (open) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-    } else {
-      setQuery("");
-      setResults([]);
+      const t = setTimeout(() => inputRef.current?.focus(), 50);
+      return () => clearTimeout(t);
     }
   }, [open]);
 
   useEffect(() => {
     if (!query.trim()) {
-      setResults([]);
       return;
     }
 
@@ -55,8 +52,16 @@ export function SearchModal({ open, onOpenChange }: SearchModalProps) {
     return () => clearTimeout(handle);
   }, [query]);
 
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      setQuery("");
+      setResults([]);
+    }
+    onOpenChange(next);
+  };
+
   const handleSelect = (item: TmdbMultiSearchResult) => {
-    onOpenChange(false);
+    handleOpenChange(false);
     if (item.media_type === "movie") router.push(`/movie/${item.id}`);
     else if (item.media_type === "tv") router.push(`/tv/${item.id}`);
     else if (item.media_type === "person") router.push(`/person/${item.id}`);
@@ -72,7 +77,7 @@ export function SearchModal({ open, onOpenChange }: SearchModalProps) {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
             className='fixed inset-0 z-50 bg-background/60 backdrop-blur-sm'
-            onClick={() => onOpenChange(false)}
+            onClick={() => handleOpenChange(false)}
           />
 
           <motion.div
@@ -95,7 +100,7 @@ export function SearchModal({ open, onOpenChange }: SearchModalProps) {
                 <Button
                   variant='ghost'
                   size='icon-sm'
-                  onClick={() => onOpenChange(false)}
+                  onClick={() => handleOpenChange(false)}
                   aria-label='Close search'
                 >
                   <X className='size-4' />
@@ -103,17 +108,17 @@ export function SearchModal({ open, onOpenChange }: SearchModalProps) {
               </div>
 
               <div className='max-h-[60vh] overflow-y-auto'>
-                {isPending && query && (
+                {isPending && query.trim() && (
                   <p className='px-4 py-6 text-center text-sm text-muted-foreground'>Searching…</p>
                 )}
 
-                {!isPending && query && results.length === 0 && (
+                {!isPending && query.trim() && results.length === 0 && (
                   <p className='px-4 py-6 text-center text-sm text-muted-foreground'>
                     No results for “{query}”
                   </p>
                 )}
 
-                {results.length > 0 && (
+                {query.trim() && results.length > 0 && (
                   <ul className='py-1'>
                     {results.map(item => {
                       const title =
@@ -161,7 +166,7 @@ export function SearchModal({ open, onOpenChange }: SearchModalProps) {
                   </ul>
                 )}
 
-                {!query && (
+                {!query.trim() && (
                   <p className='px-4 py-8 text-center text-sm text-muted-foreground'>
                     Type to search movies, TV shows & people
                   </p>

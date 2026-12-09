@@ -8,7 +8,8 @@
     "build": "turbo run build",
     "clean": "turbo run clean",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "deps:deprecated": "node scripts/dependency-maintenance.mjs"
   },
   "keywords": [],
   "author": "",
@@ -22,6 +23,14 @@
   },
   "type": "module",
   "devDependencies": {
-    "prettier": "^3.9.6"
+    "pacote": "^22.0.1",
+    "prettier": "^3.10.1"
+  },
+  "pnpm": {
+    "overrides": {
+      "@xmldom/xmldom@0.8": "0.8.15",
+      "@xmldom/xmldom@0.9": "0.9.12"
+    }
   }
+
 }

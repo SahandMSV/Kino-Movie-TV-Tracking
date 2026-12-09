@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { TolgeeNextProvider } from "@/tolgee/client";
 import { getTolgee } from "@/tolgee/server";
 import { getLanguage } from "@/tolgee/language";
+import type { TolgeeStaticData } from "@tolgee/react";
 
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-sans" });
 
@@ -23,7 +24,7 @@ export default async function RootLayout({
 }>) {
   const locale = await getLanguage();
   const tolgee = await getTolgee();
-  const staticData = await tolgee.loadRequired();
+  const staticData = (await tolgee.loadRequired()) as unknown as TolgeeStaticData;
 
   return (
     <html

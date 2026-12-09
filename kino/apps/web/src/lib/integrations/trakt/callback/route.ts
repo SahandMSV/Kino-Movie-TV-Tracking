@@ -35,8 +35,8 @@ export async function GET(request: Request) {
 
   cookieStore.delete(STATE_COOKIE);
 
-  if (responseStatus) {
-    return redirectToSettings(request, responseStatus);
+  if (responseStatus || !code) {
+    return redirectToSettings(request, responseStatus ?? "missing_code");
   }
 
   try {

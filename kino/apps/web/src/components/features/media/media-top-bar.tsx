@@ -94,10 +94,6 @@ export function MediaTopBar({
   const hasSocial = !!(facebookUrl || instagramUrl || twitterUrl);
 
   useEffect(() => {
-    setStatus(userStatus);
-  }, [userStatus]);
-
-  useEffect(() => {
     if (!shareOpen && !moreOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -182,12 +178,13 @@ export function MediaTopBar({
     });
   };
 
-  const linkItem = (label: string, href: string, icon: React.ReactNode) => (
+  const linkItem = (label: string, href: string, icon: React.ReactNode, ariaLabel?: string) => (
     <a
       key={label}
       href={href}
       target='_blank'
       rel='noopener noreferrer'
+      aria-label={ariaLabel}
       className='flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-muted/70'
     >
       <span className='flex size-8 items-center justify-center rounded-md bg-muted/60 text-muted-foreground'>
@@ -256,7 +253,14 @@ export function MediaTopBar({
             className={glass}
             aria-label='Open on TMDB'
             nativeButton={false}
-            render={<a href={tmdbUrl} target='_blank' rel='noopener noreferrer' />}
+            render={
+              <a
+                href={tmdbUrl}
+                target='_blank'
+                rel='noopener noreferrer'
+                aria-label='View on TMDB'
+              />
+            }
           >
             <ExternalLink className='size-4' />
           </Button>
@@ -312,7 +316,7 @@ export function MediaTopBar({
               Platforms
             </p>
             <div className='space-y-0.5'>
-              {linkItem("TMDB", tmdbUrl, <SiThemoviedatabase className='size-4' />)}
+              {linkItem("TMDB", tmdbUrl, <SiThemoviedatabase className='size-4' />, "View on TMDB")}
               {imdbUrl ? linkItem("IMDb", imdbUrl, <SiImdb className='size-4' />) : null}
               {linkItem("Letterboxd", letterboxdUrl, <SiLetterboxd className='size-4' />)}
               {linkItem("Rotten Tomatoes", rtUrl, <SiRottentomatoes className='size-4' />)}

@@ -86,7 +86,7 @@ export function SettingsForm({ initial }: { initial: InitialData }) {
   };
 
   const connectTrakt = () => {
-    window.location.assign("/api/integrations/trakt/connect");
+    router.push("/api/integrations/trakt/connect");
   };
 
   return (

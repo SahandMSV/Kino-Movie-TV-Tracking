@@ -68,6 +68,7 @@ export function VirtualWatchEntryGrid({
     return result;
   }, [entries, cols]);
 
+  // oxlint-disable-next-line react/incompatible-library
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => parentRef.current,

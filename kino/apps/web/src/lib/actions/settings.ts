@@ -81,15 +81,21 @@ export async function getUserPreferences() {
       }
     | undefined;
 
+  const preferences = (user.preferences ?? {}) as {
+    language?: string;
+    theme?: string;
+    lockEnglishPosters?: boolean;
+  };
+
   return {
     name: (user.name as string | null) ?? null,
     username: user.username as string,
     email: user.email as string,
     image: (user.image as string | null) ?? null,
     preferences: {
-      language: (user.preferences as any)?.language ?? "en",
-      theme: (user.preferences as any)?.theme ?? "system",
-      lockEnglishPosters: (user.preferences as any)?.lockEnglishPosters ?? true,
+      language: preferences.language ?? "en",
+      theme: preferences.theme ?? "system",
+      lockEnglishPosters: preferences.lockEnglishPosters ?? true,
       trakt: {
         connected: trakt?.connected ?? false,
         username: trakt?.username ?? null,
