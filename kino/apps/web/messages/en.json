@@ -105,7 +105,12 @@
     "season_marked": "Season marked as watched",
     "season_cleared": "Season progress cleared",
     "episode_num": "E{number}",
-    "load_error": "Could not load episodes"
+    "load_error": "Could not load episodes",
+    "reverse_order": "Latest season first",
+    "absolute_numbering": "Absolute numbering",
+    "include_specials": "Count specials in progress",
+    "in_progress": "In progress",
+    "seasons_label": "Seasons"
   },
   "settings": {
     "title": "Settings",

@@ -105,7 +105,12 @@
     "season_marked": "Saison marquée comme vue",
     "season_cleared": "Progression de la saison effacée",
     "episode_num": "E{number}",
-    "load_error": "Impossible de charger les épisodes"
+    "load_error": "Impossible de charger les épisodes",
+    "reverse_order": "Dernière saison en premier",
+    "absolute_numbering": "Numérotation absolue",
+    "include_specials": "Compter les spéciaux dans la progression",
+    "in_progress": "En cours",
+    "seasons_label": "Saisons"
   },
   "settings": {
     "title": "Paramètres",

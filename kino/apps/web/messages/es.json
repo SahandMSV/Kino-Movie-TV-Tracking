@@ -105,7 +105,12 @@
     "season_marked": "Temporada marcada como vista",
     "season_cleared": "Progreso de la temporada borrado",
     "episode_num": "E{number}",
-    "load_error": "No se pudieron cargar los episodios"
+    "load_error": "No se pudieron cargar los episodios",
+    "reverse_order": "Última temporada primero",
+    "absolute_numbering": "Numeración absoluta",
+    "include_specials": "Contar especiales en el progreso",
+    "in_progress": "En progreso",
+    "seasons_label": "Temporadas"
   },
   "settings": {
     "title": "Ajustes",

@@ -105,7 +105,12 @@
     "season_marked": "Staffel als gesehen markiert",
     "season_cleared": "Staffel-Fortschritt gelöscht",
     "episode_num": "E{number}",
-    "load_error": "Episoden konnten nicht geladen werden"
+    "load_error": "Episoden konnten nicht geladen werden",
+    "reverse_order": "Neueste Staffel zuerst",
+    "absolute_numbering": "Absolute Nummerierung",
+    "include_specials": "Specials im Fortschritt zählen",
+    "in_progress": "Begonnen",
+    "seasons_label": "Staffeln"
   },
   "settings": {
     "title": "Einstellungen",
