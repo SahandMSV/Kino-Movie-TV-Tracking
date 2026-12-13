@@ -1,8 +1,7 @@
 "use client";
 
-import { Check, Loader2 } from "lucide-react";
+import { Check, Loader2, Minus } from "lucide-react";
 import { useTranslate } from "@tolgee/react";
-import { Button } from "@/components/ui/button";
 import { MediaImage } from "@/components/common/media-image";
 import { posterUrl } from "@/lib/tmdb/config";
 import { cn } from "@/lib/utils";
@@ -15,9 +14,9 @@ export type SeasonChipData = {
   isSpecial: boolean;
 };
 
-type SeasonState = "none" | "progress" | "done";
+export type SeasonState = "none" | "progress" | "done";
 
-function getState(watched: number, total: number): SeasonState {
+export function getSeasonState(watched: number, total: number): SeasonState {
   if (watched <= 0) return "none";
   if (total > 0 && watched >= total) return "done";
   return "progress";
@@ -45,133 +44,118 @@ export function SeasonStrip({
   return (
     <div
       role='list'
-      aria-label={t("episodes.seasons_label")}
-      className='-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3 pt-1 scrollbar-none sm:-mx-6 sm:px-6'
+      aria-label={t("episodes.seasons_label", "Seasons")}
+      className='-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 pt-1 scrollbar-none sm:-mx-6 sm:px-6'
     >
       {items.map((item, index) => {
-        const state = getState(item.watched, item.total);
+        const state = getSeasonState(item.watched, item.total);
         const isSelected = selected === item.number;
         const busy = busySeason === item.number;
-        const percent =
-          item.total > 0 ? Math.min(100, Math.round((item.watched / item.total) * 100)) : 0;
-        const label = item.isSpecial
-          ? t("episodes.specials")
-          : t("episodes.season_label", { number: item.number });
-        const actionLabel =
-          state === "done" ? t("episodes.clear_season") : t("episodes.mark_season");
         const startsSpecials = item.isSpecial && index > 0;
+
+        const name = item.isSpecial
+          ? t("episodes.specials", "Specials")
+          : `S${String(item.number).padStart(2, "0")}`;
+        const fullName = item.isSpecial
+          ? t("episodes.specials", "Specials")
+          : t("episodes.season_label", { number: item.number });
+        const progressText = item.total > 0 ? `${item.watched}/${item.total} watched` : "—";
+
+        const checkboxLabel =
+          state === "done"
+            ? t("episodes.mark_season_unwatched_aria", {
+                defaultValue: "Mark {name} as unwatched",
+                name: fullName,
+              })
+            : t("episodes.mark_season_watched_aria", {
+                defaultValue: "Mark {name} as watched",
+                name: fullName,
+              });
 
         return (
           <div key={item.number} role='listitem' className='flex shrink-0 snap-start gap-3'>
             {startsSpecials ? (
-              <div aria-hidden className='my-2 w-px shrink-0 self-stretch bg-border/70' />
+              <div aria-hidden className='my-2 w-px shrink-0 self-stretch bg-border/60' />
             ) : null}
 
-            <div className='relative w-28 shrink-0'>
+            <div
+              className={cn(
+                "w-32 shrink-0 overflow-hidden rounded-[11px] border p-1.5 transition-colors",
+                isSelected
+                  ? "border-primary/80 bg-muted/60"
+                  : "border-transparent hover:bg-muted/30",
+              )}
+            >
+              {/* Cover: selects the season. Nothing is drawn over the artwork. */}
               <button
                 type='button'
                 onClick={() => onSelect(item.number)}
                 aria-pressed={isSelected}
-                aria-label={label}
-                className={cn(
-                  "group block w-full rounded-xl text-left outline-none transition-shadow focus-visible:ring-3 focus-visible:ring-ring/50",
-                  isSelected && "ring-2 ring-primary ring-offset-2 ring-offset-background",
-                )}
+                aria-label={`${fullName}, ${progressText}`}
+                className='group block w-full rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
               >
-                <div
-                  className={cn(
-                    "relative aspect-2/3 overflow-hidden rounded-xl border bg-muted transition-colors",
-                    item.isSpecial && "border-dashed",
-                    state === "none" && "border-border/60",
-                    state === "progress" && "border-amber-500/70",
-                    state === "done" && "border-emerald-500/70",
-                    isSelected && "border-primary/80",
-                  )}
-                >
+                <div className='relative aspect-2/3 overflow-hidden rounded-lg bg-muted'>
                   <MediaImage
                     src={posterUrl(item.posterPath, "w185")}
                     alt=''
                     variant='poster'
-                    imgClassName={cn(
-                      "transition-transform duration-300 group-hover:scale-105",
-                      state === "done" && "opacity-80",
-                    )}
+                    imgClassName='transition-transform duration-300 group-hover:scale-105'
                   />
-
-                  {item.isSpecial ? (
-                    <span className='absolute bottom-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-white uppercase backdrop-blur-sm'>
-                      Specials
-                    </span>
-                  ) : null}
-
-                  {state === "progress" ? (
-                    <div
-                      className='absolute inset-x-0 bottom-0 h-1.5 bg-black/40'
-                      role='progressbar'
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={percent}
-                      aria-label={t("episodes.in_progress")}
-                    >
-                      <div
-                        className='h-full bg-amber-500 transition-[width] duration-300'
-                        style={{ width: `${percent}%` }}
-                      />
-                    </div>
-                  ) : null}
-
-                  {state === "done" ? (
-                    <div className='absolute inset-0 flex items-center justify-center bg-black/25'>
-                      <div className='flex size-8 items-center justify-center rounded-full bg-emerald-500 text-white shadow'>
-                        <Check className='size-4' strokeWidth={2.5} />
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className='mt-2 space-y-0.5 px-0.5'>
-                  <p className='truncate text-sm font-medium'>{label}</p>
-                  <p
-                    className={cn(
-                      "truncate text-xs tabular-nums",
-                      state === "progress"
-                        ? "font-medium text-amber-600 dark:text-amber-400"
-                        : state === "done"
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-muted-foreground",
-                    )}
-                  >
-                    {item.total > 0
-                      ? state === "progress"
-                        ? `${item.watched} of ${item.total}`
-                        : state === "done"
-                          ? `${item.total} watched`
-                          : `${item.total} episodes`
-                      : "—"}
-                  </p>
                 </div>
               </button>
 
-              <Button
-                type='button'
-                variant='outline'
-                size='icon-xs'
-                disabled={disabled || busy}
-                aria-label={actionLabel}
-                title={actionLabel}
-                onClick={() => onToggleComplete(item.number, state !== "done")}
-                className={cn(
-                  "absolute right-1.5 top-1.5 shadow-sm backdrop-blur",
-                  state === "none" &&
-                    "border-border bg-background/80 text-muted-foreground hover:bg-background hover:text-foreground dark:bg-background/70",
-                  state === "progress" &&
-                    "border-amber-500/70 bg-amber-500/20 text-amber-600 hover:bg-amber-500/30 dark:text-amber-400",
-                  state === "done" &&
-                    "border-emerald-500 bg-emerald-500 text-white hover:border-emerald-500/80 hover:bg-emerald-500/80 dark:bg-emerald-500 dark:hover:bg-emerald-500/80",
-                )}
-              >
-                {busy ? <Loader2 className='animate-spin' /> : <Check />}
-              </Button>
+              {/* Footer: watched-state control + identity/progress */}
+              <div className='mt-1 flex items-center gap-1'>
+                <button
+                  type='button'
+                  role='checkbox'
+                  aria-checked={state === "done" ? true : state === "progress" ? "mixed" : false}
+                  aria-label={checkboxLabel}
+                  title={checkboxLabel}
+                  disabled={disabled || busy}
+                  onClick={() => onToggleComplete(item.number, state !== "done")}
+                  className='-ml-1.5 flex size-10 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50'
+                >
+                  <span
+                    className={cn(
+                      "flex size-5 items-center justify-center rounded-md border transition-colors",
+                      state === "none" && "border-muted-foreground/50 bg-transparent",
+                      state === "progress" && "border-amber-500 bg-amber-500/20 text-amber-500",
+                      state === "done" && "border-emerald-500 bg-emerald-500 text-white",
+                    )}
+                  >
+                    {busy ? (
+                      <Loader2 className='size-3 animate-spin' />
+                    ) : state === "done" ? (
+                      <Check className='size-3.5' strokeWidth={3} />
+                    ) : state === "progress" ? (
+                      <Minus className='size-3.5' strokeWidth={3} />
+                    ) : null}
+                  </span>
+                </button>
+
+                <button
+                  type='button'
+                  tabIndex={-1}
+                  aria-hidden
+                  onClick={() => onSelect(item.number)}
+                  className='min-w-0 flex-1 cursor-pointer text-left'
+                >
+                  <span className='block truncate text-sm leading-tight font-semibold'>{name}</span>
+                  <span
+                    className={cn(
+                      "block truncate text-[11px] leading-tight tabular-nums",
+                      state === "done"
+                        ? "text-emerald-500"
+                        : state === "progress"
+                          ? "text-amber-500"
+                          : "text-muted-foreground",
+                    )}
+                  >
+                    {progressText}
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         );

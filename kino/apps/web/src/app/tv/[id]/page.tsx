@@ -142,7 +142,6 @@ export default async function TvPage({ params }: Props) {
             posterPath={show.poster_path}
             seasons={show.seasons ?? []}
             initialWatched={watchEntry?.watchedEpisodes ?? []}
-            hasStatus={!!watchEntry?.status}
           />
         ) : null}
 
@@ -153,6 +152,7 @@ export default async function TvPage({ params }: Props) {
       </main>
 
       <FloatingTracking
+        key={watchEntry?.status ?? "untracked"}
         tmdbId={tmdbId}
         mediaType='tv'
         title={show.name}
