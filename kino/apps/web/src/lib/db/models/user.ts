@@ -1,4 +1,12 @@
 import { Schema, model, models, type InferSchemaType } from "mongoose";
+import { DEFAULT_PRIVACY, PRIVACY_RESOURCES, VISIBILITIES } from "@/lib/social/constants";
+
+const privacyFields = Object.fromEntries(
+  PRIVACY_RESOURCES.map(resource => [
+    resource,
+    { type: String, enum: VISIBILITIES, default: DEFAULT_PRIVACY[resource] },
+  ]),
+);
 
 const UserSchema = new Schema(
   {
@@ -33,6 +41,12 @@ const UserSchema = new Schema(
     image: {
       type: String,
     },
+    bio: {
+      type: String,
+      trim: true,
+      maxlength: 280,
+      default: null,
+    },
     emailVerified: {
       type: Date,
     },
@@ -40,6 +54,11 @@ const UserSchema = new Schema(
       language: { type: String, default: "en" },
       theme: { type: String, default: "system" },
       lockEnglishPosters: { type: Boolean, default: true },
+    },
+    privacy: {
+      isPrivate: { type: Boolean, default: DEFAULT_PRIVACY.isPrivate },
+      searchEngineIndexing: { type: Boolean, default: DEFAULT_PRIVACY.searchEngineIndexing },
+      ...privacyFields,
     },
     trakt: {
       connected: { type: Boolean, default: false },

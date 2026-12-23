@@ -12,6 +12,7 @@ const preferencesSchema = z.object({
   theme: z.enum(["light", "dark", "system"]).optional(),
   lockEnglishPosters: z.boolean().optional(),
   name: z.string().trim().max(80).optional(),
+  bio: z.string().trim().max(280).optional(),
 });
 
 export type SettingsActionResult = {
@@ -49,6 +50,10 @@ export async function updatePreferences(
     }
     if (parsed.data.name !== undefined) {
       update.name = parsed.data.name || null;
+    }
+
+    if (parsed.data.bio !== undefined) {
+      update.bio = parsed.data.bio || null;
     }
 
     await User.findByIdAndUpdate(userId, { $set: update });
@@ -91,6 +96,7 @@ export async function getUserPreferences() {
     name: (user.name as string | null) ?? null,
     username: user.username as string,
     email: user.email as string,
+    bio: (user.bio as string | null) ?? null,
     image: (user.image as string | null) ?? null,
     preferences: {
       language: preferences.language ?? "en",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useTolgee, useTranslate } from "@tolgee/react";
@@ -9,6 +10,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -26,6 +28,7 @@ type InitialData = {
   name: string | null;
   username: string;
   email: string;
+  bio: string | null;
   image: string | null;
   preferences: {
     language: string;
@@ -53,6 +56,7 @@ export function SettingsForm({ initial }: { initial: InitialData }) {
   const [isPending, startTransition] = useTransition();
 
   const [name, setName] = useState(initial.name ?? "");
+  const [bio, setBio] = useState(initial.bio ?? "");
   const [language, setLocalLanguage] = useState(initial.preferences.language);
   const [theme, setLocalTheme] = useState(initial.preferences.theme);
   const [lockEnglishPosters, setLockEnglishPosters] = useState(
@@ -63,6 +67,7 @@ export function SettingsForm({ initial }: { initial: InitialData }) {
     startTransition(async () => {
       const res = await updatePreferences({
         name: name.trim() || undefined,
+        bio: bio.trim(),
         language: language as (typeof ALL_LANGUAGES)[number],
         theme: theme as "light" | "dark" | "system",
         lockEnglishPosters,
@@ -94,7 +99,7 @@ export function SettingsForm({ initial }: { initial: InitialData }) {
       <section className='space-y-4'>
         <div>
           <h2 className='text-lg font-medium'>{t("settings.profile")}</h2>
-          <p className='text-sm text-muted-foreground'>{t("settings.profile_desc")}</p>
+          <p className='text-muted-foreground text-sm'>{t("settings.profile_desc")}</p>
         </div>
         <div className='space-y-3'>
           <div className='space-y-1.5'>
@@ -106,6 +111,19 @@ export function SettingsForm({ initial }: { initial: InitialData }) {
               placeholder={initial.username}
               maxLength={80}
             />
+          </div>
+          <div className='space-y-1.5'>
+            <Label htmlFor='bio'>{t("settings.bio")}</Label>
+            <Textarea
+              id='bio'
+              value={bio}
+              onChange={e => setBio(e.target.value)}
+              maxLength={280}
+              rows={3}
+            />
+            <p className='text-muted-foreground text-right text-xs tabular-nums'>
+              {bio.length}/280
+            </p>
           </div>
           <div className='space-y-1.5'>
             <Label>{t("settings.username")}</Label>
@@ -120,10 +138,27 @@ export function SettingsForm({ initial }: { initial: InitialData }) {
 
       <Separator />
 
+      <section className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
+        <div>
+          <h2 className='text-lg font-medium'>{t("privacy.title")}</h2>
+          <p className='text-muted-foreground text-sm'>{t("privacy.subtitle")}</p>
+        </div>
+        <Button
+          variant='outline'
+          size='sm'
+          nativeButton={false}
+          render={<Link href='/settings/privacy' />}
+        >
+          {t("privacy.manage")}
+        </Button>
+      </section>
+
+      <Separator />
+
       <section className='space-y-4'>
         <div>
           <h2 className='text-lg font-medium'>{t("settings.appearance")}</h2>
-          <p className='text-sm text-muted-foreground'>{t("settings.appearance_desc")}</p>
+          <p className='text-muted-foreground text-sm'>{t("settings.appearance_desc")}</p>
         </div>
         <div className='space-y-1.5'>
           <Label>{t("settings.theme")}</Label>
@@ -152,7 +187,7 @@ export function SettingsForm({ initial }: { initial: InitialData }) {
       <section className='space-y-4'>
         <div>
           <h2 className='text-lg font-medium'>{t("settings.language")}</h2>
-          <p className='text-sm text-muted-foreground'>{t("settings.language_desc")}</p>
+          <p className='text-muted-foreground text-sm'>{t("settings.language_desc")}</p>
         </div>
         <div className='space-y-1.5'>
           <Label>{t("settings.ui_language")}</Label>
@@ -183,14 +218,14 @@ export function SettingsForm({ initial }: { initial: InitialData }) {
       <section className='space-y-4'>
         <div>
           <h2 className='text-lg font-medium'>{t("settings.images")}</h2>
-          <p className='text-sm text-muted-foreground'>{t("settings.images_desc")}</p>
+          <p className='text-muted-foreground text-sm'>{t("settings.images_desc")}</p>
         </div>
-        <div className='flex items-center justify-between gap-4 rounded-lg border border-border/60 px-4 py-3'>
+        <div className='border-border/60 flex items-center justify-between gap-4 rounded-lg border px-4 py-3'>
           <div className='space-y-0.5'>
             <Label htmlFor='lock-english' className='text-sm font-medium'>
               {t("settings.lock_english_posters")}
             </Label>
-            <p className='text-xs text-muted-foreground'>
+            <p className='text-muted-foreground text-xs'>
               {t("settings.lock_english_posters_desc")}
             </p>
           </div>
@@ -207,15 +242,15 @@ export function SettingsForm({ initial }: { initial: InitialData }) {
       <section className='space-y-4'>
         <div>
           <h2 className='text-lg font-medium'>{t("settings.integrations")}</h2>
-          <p className='text-sm text-muted-foreground'>{t("settings.integrations_desc")}</p>
+          <p className='text-muted-foreground text-sm'>{t("settings.integrations_desc")}</p>
         </div>
 
-        <div className='flex items-center justify-between gap-4 rounded-lg border border-border/60 px-4 py-3'>
+        <div className='border-border/60 flex items-center justify-between gap-4 rounded-lg border px-4 py-3'>
           <div className='min-w-0 space-y-0.5'>
             <p className='text-sm font-medium'>Trakt</p>
-            <p className='text-xs text-muted-foreground'>{t("settings.trakt_desc")}</p>
+            <p className='text-muted-foreground text-xs'>{t("settings.trakt_desc")}</p>
             {initial.preferences.trakt.connected && initial.preferences.trakt.username ? (
-              <p className='truncate text-xs text-muted-foreground'>
+              <p className='text-muted-foreground truncate text-xs'>
                 @{initial.preferences.trakt.username}
               </p>
             ) : null}

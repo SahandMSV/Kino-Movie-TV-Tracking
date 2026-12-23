@@ -29,6 +29,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { glassInteractive } from "@/lib/glass";
 import { setWatchStatus, removeWatchEntry } from "@/lib/actions/tracking";
+import { EntryVisibilityControl } from "./entry-visibility-control";
 import type { WatchStatus } from "@/lib/db/models/watch-entry";
 import { cn } from "@/lib/utils";
 
@@ -185,9 +186,9 @@ export function MediaTopBar({
       target='_blank'
       rel='noopener noreferrer'
       aria-label={ariaLabel}
-      className='flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-muted/70'
+      className='hover:bg-muted/70 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors'
     >
-      <span className='flex size-8 items-center justify-center rounded-md bg-muted/60 text-muted-foreground'>
+      <span className='bg-muted/60 text-muted-foreground flex size-8 items-center justify-center rounded-md'>
         {icon}
       </span>
       <span className='font-medium'>{label}</span>
@@ -199,13 +200,13 @@ export function MediaTopBar({
       ? createPortal(
           <AnimatePresence>
             {open ? (
-              <div className='fixed inset-x-0 bottom-0 top-[57px] z-50'>
+              <div className='fixed inset-x-0 top-[57px] bottom-0 z-50'>
                 <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.15 }}
-                  className='absolute inset-0 bg-background/60 backdrop-blur-sm'
+                  className='bg-background/60 absolute inset-0 backdrop-blur-sm'
                   onClick={onClose}
                 />
 
@@ -217,11 +218,11 @@ export function MediaTopBar({
                     transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                     className='pointer-events-auto w-full max-w-md'
                   >
-                    <div className='flex max-h-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-2xl'>
-                      <div className='flex items-center justify-between border-b border-border/50 px-4 py-3'>
+                    <div className='border-border/60 bg-card flex max-h-full flex-col overflow-hidden rounded-2xl border shadow-2xl'>
+                      <div className='border-border/50 flex items-center justify-between border-b px-4 py-3'>
                         <div className='min-w-0'>
                           <p className='text-sm font-semibold tracking-tight'>{heading}</p>
-                          <p className='truncate text-xs text-muted-foreground'>{shareTitle}</p>
+                          <p className='text-muted-foreground truncate text-xs'>{shareTitle}</p>
                         </div>
                         <Button variant='ghost' size='icon-sm' onClick={onClose} aria-label='Close'>
                           <X className='size-4' />
@@ -241,7 +242,7 @@ export function MediaTopBar({
   return (
     <>
       <div className='flex items-center justify-between gap-3'>
-        <p className='flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-muted-foreground'>
+        <p className='text-muted-foreground flex items-center gap-2 text-xs font-medium tracking-widest uppercase'>
           <TypeIcon className='size-5' style={{ transform: `translateY(${IconOffset}px)` }} />
           {typeLabel}
         </p>
@@ -296,7 +297,7 @@ export function MediaTopBar({
             <button
               type='button'
               onClick={copyLink}
-              className='flex items-center justify-center gap-2 rounded-xl border border-border/60 bg-muted/30 px-3 py-2.5 text-sm font-medium transition-colors hover:bg-muted/60'
+              className='border-border/60 bg-muted/30 hover:bg-muted/60 flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors'
             >
               <Copy className='size-4' />
               Copy link
@@ -304,7 +305,7 @@ export function MediaTopBar({
             <button
               type='button'
               onClick={nativeShare}
-              className='flex items-center justify-center gap-2 rounded-xl border border-border/60 bg-muted/30 px-3 py-2.5 text-sm font-medium transition-colors hover:bg-muted/60'
+              className='border-border/60 bg-muted/30 hover:bg-muted/60 flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors'
             >
               <Share2 className='size-4' />
               Share…
@@ -312,7 +313,7 @@ export function MediaTopBar({
           </div>
 
           <div>
-            <p className='mb-1.5 px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground'>
+            <p className='text-muted-foreground mb-1.5 px-1 text-[11px] font-medium tracking-wider uppercase'>
               Platforms
             </p>
             <div className='space-y-0.5'>
@@ -326,7 +327,7 @@ export function MediaTopBar({
 
           {hasSocial ? (
             <div>
-              <p className='mb-1.5 px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground'>
+              <p className='text-muted-foreground mb-1.5 px-1 text-[11px] font-medium tracking-wider uppercase'>
                 Social
               </p>
               <div className='space-y-0.5'>
@@ -348,6 +349,7 @@ export function MediaTopBar({
         () => setMoreOpen(false),
         "More",
         <div className='space-y-1'>
+          {isLoggedIn ? <EntryVisibilityControl tmdbId={tmdbId} mediaType={mediaType} /> : null}
           <button
             type='button'
             disabled={isPending}
@@ -362,7 +364,7 @@ export function MediaTopBar({
             {isPending ? <Loader2 className='size-4 animate-spin' /> : <Ban className='size-4' />}
             {status === "dropped" ? "Undo drop" : "Drop"}
           </button>
-          <p className='px-1 pt-1 text-[11px] text-muted-foreground'>
+          <p className='text-muted-foreground px-1 pt-1 text-[11px]'>
             Drop hides this title from your active lists. You can undo anytime.
           </p>
         </div>,

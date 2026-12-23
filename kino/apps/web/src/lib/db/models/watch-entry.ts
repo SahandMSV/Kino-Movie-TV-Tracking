@@ -1,4 +1,5 @@
 import { Schema, model, models, type InferSchemaType, Types } from "mongoose";
+import { VISIBILITIES } from "@/lib/social/constants";
 
 export const WATCH_STATUSES = ["plan_to_watch", "watched", "dropped"] as const;
 
@@ -59,6 +60,11 @@ const WatchEntrySchema = new Schema(
       maxlength: 4000,
       default: null,
       trim: true,
+    },
+    visibility: {
+      type: String,
+      enum: [...VISIBILITIES, null],
+      default: null,
     },
     watchedEpisodes: {
       type: [WatchedEpisodeSchema],

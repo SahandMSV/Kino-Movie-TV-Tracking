@@ -6,6 +6,12 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.join(__dirname, "..", ".."), // pnpm-workspace.yaml
   },
+  async rewrites() {
+    return [
+      { source: "/@:username", destination: "/u/:username" },
+      { source: "/@:username/:list", destination: "/u/:username/:list" },
+    ];
+  },
 };
 
 export default nextConfig;

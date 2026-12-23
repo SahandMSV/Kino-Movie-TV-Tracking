@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Search, X } from "lucide-react";
+import { Search, Users, X } from "lucide-react";
+import { useTranslate } from "@tolgee/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { searchAction } from "@/lib/actions/search";
@@ -22,6 +23,7 @@ export function SearchModal({ open, onOpenChange }: SearchModalProps) {
   const [isPending, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
+  const { t } = useTranslate();
 
   useEffect(() => {
     if (open) {
@@ -76,7 +78,7 @@ export function SearchModal({ open, onOpenChange }: SearchModalProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
-            className='fixed inset-0 z-50 bg-background/60 backdrop-blur-sm'
+            className='bg-background/60 fixed inset-0 z-50 backdrop-blur-sm'
             onClick={() => handleOpenChange(false)}
           />
 
@@ -85,11 +87,11 @@ export function SearchModal({ open, onOpenChange }: SearchModalProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className='fixed left-1/2 top-[12%] z-50 w-full max-w-lg -translate-x-1/2 px-4'
+            className='fixed top-[12%] left-1/2 z-50 w-full max-w-lg -translate-x-1/2 px-4'
           >
-            <div className='overflow-hidden rounded-xl border border-border/60 bg-card shadow-2xl'>
-              <div className='flex items-center gap-2 border-b border-border/50 px-3 py-2'>
-                <Search className='size-4 shrink-0 text-muted-foreground' />
+            <div className='border-border/60 bg-card overflow-hidden rounded-xl border shadow-2xl'>
+              <div className='border-border/50 flex items-center gap-2 border-b px-3 py-2'>
+                <Search className='text-muted-foreground size-4 shrink-0' />
                 <Input
                   ref={inputRef}
                   value={query}
@@ -107,13 +109,30 @@ export function SearchModal({ open, onOpenChange }: SearchModalProps) {
                 </Button>
               </div>
 
+              {query.trim() ? (
+                <button
+                  type='button'
+                  className='border-border/50 hover:bg-muted/60 flex w-full items-center gap-3 border-b px-3 py-2.5 text-left text-sm transition-colors'
+                  onClick={() => {
+                    const term = encodeURIComponent(query.trim());
+                    handleOpenChange(false);
+                    router.push(`/friends?tab=find&q=${term}`);
+                  }}
+                >
+                  <Users className='text-muted-foreground size-4 shrink-0' />
+                  <span className='truncate'>
+                    {t("social.search_members_for", { query: query.trim() })}
+                  </span>
+                </button>
+              ) : null}
+
               <div className='max-h-[60vh] overflow-y-auto'>
                 {isPending && query.trim() && (
-                  <p className='px-4 py-6 text-center text-sm text-muted-foreground'>Searching…</p>
+                  <p className='text-muted-foreground px-4 py-6 text-center text-sm'>Searching…</p>
                 )}
 
                 {!isPending && query.trim() && results.length === 0 && (
-                  <p className='px-4 py-6 text-center text-sm text-muted-foreground'>
+                  <p className='text-muted-foreground px-4 py-6 text-center text-sm'>
                     No results for “{query}”
                   </p>
                 )}
@@ -142,10 +161,10 @@ export function SearchModal({ open, onOpenChange }: SearchModalProps) {
                         <li key={`${item.media_type}-${item.id}`}>
                           <button
                             type='button'
-                            className='flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/60'
+                            className='hover:bg-muted/60 flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors'
                             onClick={() => handleSelect(item)}
                           >
-                            <div className='relative size-10 shrink-0 overflow-hidden rounded-md bg-muted'>
+                            <div className='bg-muted relative size-10 shrink-0 overflow-hidden rounded-md'>
                               <MediaImage
                                 src={posterUrl(image, "w92")}
                                 alt=''
@@ -154,7 +173,7 @@ export function SearchModal({ open, onOpenChange }: SearchModalProps) {
                             </div>
                             <div className='min-w-0 flex-1'>
                               <p className='truncate text-sm font-medium'>{title}</p>
-                              <p className='truncate text-xs text-muted-foreground'>
+                              <p className='text-muted-foreground truncate text-xs'>
                                 <span className='capitalize'>{item.media_type}</span>
                                 {subtitle ? ` · ${subtitle}` : null}
                               </p>
@@ -167,7 +186,7 @@ export function SearchModal({ open, onOpenChange }: SearchModalProps) {
                 )}
 
                 {!query.trim() && (
-                  <p className='px-4 py-8 text-center text-sm text-muted-foreground'>
+                  <p className='text-muted-foreground px-4 py-8 text-center text-sm'>
                     Type to search movies, TV shows & people
                   </p>
                 )}

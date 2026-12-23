@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Bookmark, Clapperboard, LogOut, Search, Settings } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Bookmark, Clapperboard, LogOut, Search, Settings, UserRound, Users } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { toast } from "sonner";
 import { useTranslate } from "@tolgee/react";
@@ -21,6 +21,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { SearchModal } from "./search-modal";
+import { getPendingRequestCount } from "@/lib/actions/social";
 import { cn } from "@/lib/utils";
 import { glass } from "@/lib/glass";
 
@@ -39,9 +40,23 @@ export function AppNavbar({ user }: AppNavbarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const { t } = useTranslate();
 
+  const [requestCount, setRequestCount] = useState(0);
+  const pathname = usePathname();
+
   const isLoggedIn = !!user;
   const displayName = user?.name ?? user?.username ?? user?.email ?? "Account";
   const initials = (user?.name ?? user?.username ?? "K").slice(0, 2).toUpperCase();
+
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    let active = true;
+    getPendingRequestCount().then(count => {
+      if (active) setRequestCount(count);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isLoggedIn, pathname]);
 
   const handleLogout = async () => {
     await signOut({ redirect: false });
@@ -61,11 +76,11 @@ export function AppNavbar({ user }: AppNavbarProps) {
             </Link>
           </div>
 
-          <div className='absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2'>
+          <div className='absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2'>
             <button
               type='button'
               onClick={() => setSearchOpen(true)}
-              className='group flex h-9 items-center gap-2 rounded-full border border-border/70 bg-muted/40 pl-4 pr-6 text-sm text-muted-foreground transition-colors hover:border-border hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+              className='group border-border/70 bg-muted/40 text-muted-foreground hover:border-border hover:bg-muted/70 hover:text-foreground focus-visible:ring-ring flex h-9 items-center gap-2 rounded-full border pr-6 pl-4 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none'
               aria-label={t("nav.search")}
             >
               <Search className='size-3.5 shrink-0 opacity-70 transition-opacity group-hover:opacity-100' />
@@ -106,7 +121,7 @@ export function AppNavbar({ user }: AppNavbarProps) {
                     className={cn(
                       "relative flex size-9 items-center justify-center rounded-full outline-none",
                       "hover:bg-accent hover:text-accent-foreground",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
                     )}
                     aria-label='Account menu'
                   >
@@ -114,15 +129,18 @@ export function AppNavbar({ user }: AppNavbarProps) {
                       <AvatarImage src={user?.image ?? undefined} alt={displayName} />
                       <AvatarFallback className='text-xs font-medium'>{initials}</AvatarFallback>
                     </Avatar>
+                    {requestCount > 0 ? (
+                      <span className='bg-destructive ring-background absolute top-0.5 right-0.5 size-2.5 rounded-full ring-2' />
+                    ) : null}
                   </DropdownMenuTrigger>
 
                   <DropdownMenuContent align='end' className='w-56'>
                     <DropdownMenuGroup>
                       <DropdownMenuLabel className='font-normal'>
                         <div className='flex flex-col space-y-1'>
-                          <p className='text-sm font-medium leading-none'>{displayName}</p>
+                          <p className='text-sm leading-none font-medium'>{displayName}</p>
                           {user?.username && (
-                            <p className='text-xs leading-none text-muted-foreground'>
+                            <p className='text-muted-foreground text-xs leading-none'>
                               @{user.username}
                             </p>
                           )}
@@ -131,9 +149,28 @@ export function AppNavbar({ user }: AppNavbarProps) {
                     </DropdownMenuGroup>
                     <DropdownMenuSeparator />
                     <DropdownMenuGroup>
+                      {user?.username ? (
+                        <DropdownMenuItem onClick={() => router.push(`/@${user.username}`)}>
+                          <UserRound className='mr-2 size-4' />
+                          {t("nav.profile")}
+                        </DropdownMenuItem>
+                      ) : null}
+                      <DropdownMenuItem
+                        onClick={() =>
+                          router.push(requestCount > 0 ? "/friends?tab=requests" : "/friends")
+                        }
+                      >
+                        <Users className='mr-2 size-4' />
+                        {t("nav.friends")}
+                        {requestCount > 0 ? (
+                          <span className='text-muted-foreground ml-auto text-xs tabular-nums'>
+                            {requestCount}
+                          </span>
+                        ) : null}
+                      </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => router.push("/settings")}>
                         <Settings className='mr-2 size-4' />
-                        Settings
+                        {t("nav.settings")}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         className='sm:hidden'
