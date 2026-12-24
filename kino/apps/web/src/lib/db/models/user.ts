@@ -1,11 +1,39 @@
 import { Schema, model, models, type InferSchemaType } from "mongoose";
-import { DEFAULT_PRIVACY, PRIVACY_RESOURCES, VISIBILITIES } from "@/lib/social/constants";
+import {
+  DEFAULT_PRIVACY,
+  PRIVACY_RESOURCES,
+  STAT_KEYS,
+  VISIBILITIES,
+} from "@/lib/social/constants";
 
 const privacyFields = Object.fromEntries(
   PRIVACY_RESOURCES.map(resource => [
     resource,
     { type: String, enum: VISIBILITIES, default: DEFAULT_PRIVACY[resource] },
   ]),
+);
+
+const statFields = Object.fromEntries(
+  STAT_KEYS.map(key => [key, { type: String, enum: [...VISIBILITIES, null], default: null }]),
+);
+
+const titleFields = {
+  tmdbId: { type: Number, required: true },
+  mediaType: { type: String, enum: ["movie", "tv"], required: true },
+  title: { type: String, required: true, trim: true, maxlength: 500 },
+  posterPath: { type: String, default: null },
+};
+
+const FavoriteSchema = new Schema(titleFields, { _id: false });
+
+const WatchingNowSchema = new Schema(
+  {
+    ...titleFields,
+    startedAt: { type: Date, required: true },
+    expiresAt: { type: Date, required: true },
+    visibility: { type: String, enum: [...VISIBILITIES, null], default: null },
+  },
+  { _id: false },
 );
 
 const UserSchema = new Schema(
@@ -60,6 +88,9 @@ const UserSchema = new Schema(
       searchEngineIndexing: { type: Boolean, default: DEFAULT_PRIVACY.searchEngineIndexing },
       ...privacyFields,
     },
+    favorites: { type: [FavoriteSchema], default: [] },
+    watchingNow: { type: WatchingNowSchema, default: null },
+    statVisibility: statFields,
     trakt: {
       connected: { type: Boolean, default: false },
       username: { type: String, default: null },

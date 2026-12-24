@@ -64,6 +64,22 @@ export function visibleEntryFilter(
   return { ...shape[kind], ...visibility };
 }
 
+export function reverseRelationship(relationship: Relationship): Relationship {
+  return {
+    ...emptyRelationship(relationship.isSelf),
+    following: relationship.followsYou ? "active" : "none",
+    followsYou: relationship.following === "active",
+  };
+}
+
+export function canDiscover(relationship: Relationship, privacy: PrivacySettings) {
+  return (
+    relationship.isSelf ||
+    privacy.discoverability === "public" ||
+    (privacy.discoverability === "followers" && relationship.following === "active")
+  );
+}
+
 export async function getBlockedIds(userId: string): Promise<Set<string>> {
   const blocks = await Block.find({ $or: [{ blockerId: userId }, { blockedId: userId }] }).lean();
   return new Set(

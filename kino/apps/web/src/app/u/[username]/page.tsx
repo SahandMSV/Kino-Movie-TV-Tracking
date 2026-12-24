@@ -1,9 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { auth } from "@/auth";
-import { AppNavbar } from "@/components/features/home/home-nav";
-import { ProfileHeader } from "@/components/features/social/profile-header";
-import { getProfile } from "@/lib/social/profile";
+import { OverviewView } from "@/components/features/profile/overview-view";
+import { ProfileShell } from "@/components/features/profile/profile-shell";
+import { canView } from "@/lib/social/access";
+import {
+  getCurrentlyWatching,
+  getProfileActivity,
+  getVisibleLists,
+  titleRef,
+} from "@/lib/social/content";
+import { getProfile, getProfileContext } from "@/lib/social/profile";
+import { getProfileStats } from "@/lib/social/stats";
+import { visibleWatchingNow } from "@/lib/social/watching";
 
 type Props = {
   params: Promise<{ username: string }>;
@@ -23,17 +31,42 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProfilePage({ params }: Props) {
   const { username } = await params;
-  const [session, profile] = await Promise.all([auth(), getProfile(username)]);
-  if (!profile) notFound();
+  const context = await getProfileContext(username);
+  if (!context) notFound();
+
+  const { profile, privacy, record } = context;
+
+  if (!profile.connectionsVisible) {
+    return (
+      <ProfileShell profile={profile} tab='overview'>
+        {null}
+      </ProfileShell>
+    );
+  }
+
+  const [currentlyWatching, activity, stats, lists] = await Promise.all([
+    getCurrentlyWatching(context),
+    getProfileActivity(context, 5),
+    getProfileStats(context, ["movies", "shows", "episodes", "watchTime", "averageRating"]),
+    getVisibleLists(context),
+  ]);
 
   return (
-    <div className='flex min-h-screen flex-col'>
-      <AppNavbar user={session?.user ?? null} />
-      <main className='flex-1 pb-16'>
-        <div className='mx-auto max-w-4xl px-4 pt-10 sm:px-6'>
-          <ProfileHeader profile={profile} />
-        </div>
-      </main>
-    </div>
+    <ProfileShell profile={profile} tab='overview'>
+      <OverviewView
+        username={profile.username}
+        isSelf={profile.relationship.isSelf}
+        favorites={
+          canView(profile.relationship, privacy, "profileInfo")
+            ? (record.favorites ?? []).map(titleRef)
+            : []
+        }
+        watchingNow={visibleWatchingNow(record.watchingNow, profile.relationship, privacy)}
+        currentlyWatching={currentlyWatching}
+        activity={activity.items}
+        stats={stats}
+        lists={lists.filter(list => list.featured)}
+      />
+    </ProfileShell>
   );
 }

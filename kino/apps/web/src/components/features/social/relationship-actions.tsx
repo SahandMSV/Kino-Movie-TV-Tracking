@@ -48,23 +48,23 @@ export function RelationshipActions({
 
   if (isSelf) return null;
 
-  const label =
+  const status =
     following === "requested"
       ? t("social.requested")
       : following === "active"
         ? followsYou
           ? t("social.friends")
           : t("social.following")
-        : followsYou
-          ? t("social.follow_back")
-          : t("social.follow");
+        : null;
 
-  const hint =
+  const label =
     following === "requested"
       ? t("social.cancel_request")
       : following === "active"
         ? t("social.unfollow")
-        : undefined;
+        : followsYou
+          ? t("social.follow_back")
+          : t("social.follow");
 
   const block = () => {
     if (window.confirm(t("social.block_confirm", { username }))) {
@@ -98,12 +98,12 @@ export function RelationshipActions({
         </>
       ) : null}
 
+      {status ? <span className='text-xs text-muted-foreground'>{status}</span> : null}
+
       <Button
         size='sm'
         variant={following === "none" ? "default" : "outline"}
         disabled={isPending}
-        title={hint}
-        aria-label={hint ? `${label}. ${hint}` : label}
         onClick={() =>
           run(() => (following === "none" ? followUser(userId) : unfollowUser(userId)))
         }

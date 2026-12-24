@@ -29,12 +29,11 @@ const PAGE_SIZE = 24;
 type PeopleListProps = {
   list: ConnectionList;
   username?: string;
-  initialQuery?: string;
 };
 
-export function PeopleList({ list, username, initialQuery = "" }: PeopleListProps) {
+export function PeopleList({ list, username }: PeopleListProps) {
   const { t } = useTranslate();
-  const [query, setQuery] = useState(initialQuery);
+  const [query, setQuery] = useState("");
   const [sort, setSort] = useState<PeopleSort>("recent");
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [people, setPeople] = useState<Person[] | null>(null);
@@ -69,7 +68,7 @@ export function PeopleList({ list, username, initialQuery = "" }: PeopleListProp
     <div className='space-y-4'>
       <div className='flex flex-col gap-2 sm:flex-row'>
         <div className='relative flex-1'>
-          <Search className='text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2' />
+          <Search className='pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground' />
           <Input
             value={query}
             onChange={e => {
@@ -111,9 +110,9 @@ export function PeopleList({ list, username, initialQuery = "" }: PeopleListProp
           ))}
         </div>
       ) : people.length === 0 ? (
-        <p className='text-muted-foreground py-8 text-center text-sm'>{emptyMessage}</p>
+        <p className='py-8 text-center text-sm text-muted-foreground'>{emptyMessage}</p>
       ) : (
-        <ul className='divide-border/50 divide-y'>
+        <ul className='divide-y divide-border/50'>
           {people.map(person => (
             <li
               key={person.id}
@@ -133,18 +132,18 @@ export function PeopleList({ list, username, initialQuery = "" }: PeopleListProp
                     </Link>
                     {person.isPrivate ? (
                       <Lock
-                        className='text-muted-foreground size-3 shrink-0'
+                        className='size-3 shrink-0 text-muted-foreground'
                         aria-label={t("social.private_account")}
                       />
                     ) : null}
                     {person.relationship.muted ? (
                       <BellOff
-                        className='text-muted-foreground size-3 shrink-0'
+                        className='size-3 shrink-0 text-muted-foreground'
                         aria-label={t("social.muted")}
                       />
                     ) : null}
                   </div>
-                  <p className='text-muted-foreground truncate text-xs'>
+                  <p className='truncate text-xs text-muted-foreground'>
                     @{person.username}
                     {person.relationship.followsYou ? ` · ${t("social.follows_you")}` : null}
                     {person.mutualCount > 0
@@ -154,15 +153,17 @@ export function PeopleList({ list, username, initialQuery = "" }: PeopleListProp
                   {person.activity ? (
                     <Link
                       href={person.activity.href}
-                      className='text-muted-foreground hover:text-foreground block truncate text-xs'
+                      className='block truncate text-xs text-muted-foreground hover:text-foreground'
                     >
-                      {person.activity.kind === "progress"
-                        ? t("social.activity_progress", {
-                            title: person.activity.title,
-                            season: person.activity.season,
-                            episode: person.activity.episode,
-                          })
-                        : t("social.activity_watched", { title: person.activity.title })}
+                      {person.activity.kind === "watching"
+                        ? t("watching.activity", { title: person.activity.title })
+                        : person.activity.kind === "progress"
+                          ? t("social.activity_progress", {
+                              title: person.activity.title,
+                              season: person.activity.season,
+                              episode: person.activity.episode,
+                            })
+                          : t("social.activity_watched", { title: person.activity.title })}
                     </Link>
                   ) : null}
                 </div>

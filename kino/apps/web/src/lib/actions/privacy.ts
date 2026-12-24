@@ -10,8 +10,10 @@ import { WatchEntry } from "@/lib/db/models/watch-entry";
 import { privacyOf, type EntryKind } from "@/lib/social/access";
 import {
   PRIVACY_RESOURCES,
+  STAT_KEYS,
   VISIBILITIES,
   type PrivacySettings,
+  type StatVisibility,
   type Visibility,
 } from "@/lib/social/constants";
 import type { UserRecord } from "@/lib/social/queries";
@@ -53,7 +55,7 @@ export async function getPrivacyPageData() {
   const viewerId = await getViewerId();
   if (!viewerId) return null;
 
-  const user = await User.findById(viewerId).select("privacy").lean();
+  const user = await User.findById(viewerId).select("privacy statVisibility").lean();
   if (!user) return null;
 
   const [mutes, blocks] = await Promise.all([
@@ -71,6 +73,12 @@ export async function getPrivacyPageData() {
         Visibility
       >),
     } satisfies PrivacySettings,
+    statVisibility: Object.fromEntries(
+      STAT_KEYS.map(key => [
+        key,
+        (user.statVisibility as StatVisibility | undefined)?.[key] ?? null,
+      ]),
+    ) as StatVisibility,
     muted: await accountsFor(mutes.map(m => String(m.mutedId))),
     blocked: await accountsFor(blocks.map(b => String(b.blockedId))),
   };

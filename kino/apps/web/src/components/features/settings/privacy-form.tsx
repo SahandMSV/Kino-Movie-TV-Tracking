@@ -19,12 +19,16 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { UserAvatar } from "@/components/features/social/user-avatar";
 import { useSocialAction } from "@/components/features/social/use-social-action";
+import { setStatVisibility } from "@/lib/actions/profile";
 import { updatePrivacySettings } from "@/lib/actions/privacy";
+import { VisibilitySelect } from "@/components/features/social/visibility-select";
 import { unblockUser, unmuteUser, type SocialActionResult } from "@/lib/actions/social";
 import {
   PRIVACY_RESOURCES,
+  STAT_KEYS,
   VISIBILITIES,
   type PrivacySettings,
+  type StatVisibility,
   type Visibility,
 } from "@/lib/social/constants";
 
@@ -32,6 +36,7 @@ type Account = { id: string; username: string; name: string; image: string | nul
 
 type PrivacyFormProps = {
   settings: PrivacySettings;
+  statVisibility: StatVisibility;
   muted: Account[];
   blocked: Account[];
 };
@@ -57,9 +62,9 @@ function AccountList({
     <section className='space-y-3'>
       <h2 className='text-lg font-medium'>{title}</h2>
       {accounts.length === 0 ? (
-        <p className='text-muted-foreground text-sm'>{empty}</p>
+        <p className='text-sm text-muted-foreground'>{empty}</p>
       ) : (
-        <ul className='divide-border/50 divide-y'>
+        <ul className='divide-y divide-border/50'>
           {accounts.map(account => (
             <li key={account.id} className='flex items-center justify-between gap-3 py-2.5'>
               <div className='flex min-w-0 items-center gap-3'>
@@ -69,12 +74,12 @@ function AccountList({
                   {linkProfiles ? (
                     <Link
                       href={`/@${account.username}`}
-                      className='text-muted-foreground block truncate text-xs hover:underline'
+                      className='block truncate text-xs text-muted-foreground hover:underline'
                     >
                       @{account.username}
                     </Link>
                   ) : (
-                    <p className='text-muted-foreground truncate text-xs'>@{account.username}</p>
+                    <p className='truncate text-xs text-muted-foreground'>@{account.username}</p>
                   )}
                 </div>
               </div>
@@ -94,10 +99,11 @@ function AccountList({
   );
 }
 
-export function PrivacyForm({ settings, muted, blocked }: PrivacyFormProps) {
+export function PrivacyForm({ settings, statVisibility, muted, blocked }: PrivacyFormProps) {
   const { t } = useTranslate();
   const router = useRouter();
   const [values, setValues] = useState(settings);
+  const [statValues, setStatValues] = useState(statVisibility);
   const [isPending, startTransition] = useTransition();
 
   const update = (patch: Partial<PrivacySettings>) => {
@@ -112,6 +118,20 @@ export function PrivacyForm({ settings, muted, blocked }: PrivacyFormProps) {
       }
       toast.success(t("settings.saved"));
       router.refresh();
+    });
+  };
+
+  const updateStat = (key: (typeof STAT_KEYS)[number], visibility: Visibility | null) => {
+    const previous = statValues;
+    setStatValues({ ...statValues, [key]: visibility });
+    startTransition(async () => {
+      const res = await setStatVisibility({ key, visibility });
+      if (res.error) {
+        setStatValues(previous);
+        toast.error(t("social.error_failed"));
+        return;
+      }
+      toast.success(t("settings.saved"));
     });
   };
 
@@ -130,24 +150,24 @@ export function PrivacyForm({ settings, muted, blocked }: PrivacyFormProps) {
       <div className='space-y-2'>
         <Link
           href='/settings'
-          className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm'
+          className='inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground'
         >
           <ArrowLeft className='size-3.5' />
           {t("settings.title")}
         </Link>
         <h1 className='text-3xl font-semibold tracking-tight'>{t("privacy.title")}</h1>
-        <p className='text-muted-foreground text-sm'>{t("privacy.subtitle")}</p>
+        <p className='text-sm text-muted-foreground'>{t("privacy.subtitle")}</p>
       </div>
 
       <section className='space-y-3'>
         {toggles.map(({ key, id }) => (
           <div
             key={key}
-            className='border-border/60 flex items-center justify-between gap-4 rounded-lg border px-4 py-3'
+            className='flex items-center justify-between gap-4 rounded-lg border border-border/60 px-4 py-3'
           >
             <div className='space-y-1'>
               <Label htmlFor={id}>{t(`privacy.${key}`)}</Label>
-              <p className='text-muted-foreground text-xs'>{t(`privacy.${key}_desc`)}</p>
+              <p className='text-xs text-muted-foreground'>{t(`privacy.${key}_desc`)}</p>
             </div>
             <Switch
               id={id}
@@ -164,7 +184,7 @@ export function PrivacyForm({ settings, muted, blocked }: PrivacyFormProps) {
       <section className='space-y-4'>
         <div>
           <h2 className='text-lg font-medium'>{t("privacy.defaults")}</h2>
-          <p className='text-muted-foreground text-sm'>{t("privacy.defaults_desc")}</p>
+          <p className='text-sm text-muted-foreground'>{t("privacy.defaults_desc")}</p>
         </div>
         {PRIVACY_RESOURCES.map(resource => (
           <div
@@ -174,7 +194,7 @@ export function PrivacyForm({ settings, muted, blocked }: PrivacyFormProps) {
             <div>
               <p className='text-sm font-medium'>{t(`privacy.resource_${resource}`)}</p>
               {resource === "discoverability" ? (
-                <p className='text-muted-foreground text-xs'>{t("privacy.discoverability_desc")}</p>
+                <p className='text-xs text-muted-foreground'>{t("privacy.discoverability_desc")}</p>
               ) : null}
             </div>
             <Select
@@ -199,6 +219,30 @@ export function PrivacyForm({ settings, muted, blocked }: PrivacyFormProps) {
                 ))}
               </SelectContent>
             </Select>
+          </div>
+        ))}
+      </section>
+
+      <Separator />
+
+      <section className='space-y-4'>
+        <div>
+          <h2 className='text-lg font-medium'>{t("privacy.stats_title")}</h2>
+          <p className='text-sm text-muted-foreground'>{t("privacy.stats_desc")}</p>
+        </div>
+        {STAT_KEYS.map(key => (
+          <div
+            key={key}
+            className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'
+          >
+            <p className='text-sm font-medium'>{t(`stats.${key}`)}</p>
+            <VisibilitySelect
+              value={statValues[key] ?? null}
+              disabled={isPending}
+              label={t(`stats.${key}`)}
+              className='w-full shrink-0 sm:w-48'
+              onChange={visibility => updateStat(key, visibility)}
+            />
           </div>
         ))}
       </section>

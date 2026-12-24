@@ -12,7 +12,7 @@ import {
 import { findUserByUsername, getConnectionCounts, getMutualFriendCount } from "./queries";
 import { getViewerId } from "./session";
 
-export const getProfile = cache(async (username: string) => {
+export const getProfileContext = cache(async (username: string) => {
   const viewerId = await getViewerId();
   const user = await findUserByUsername(username);
   if (!user) return null;
@@ -33,7 +33,7 @@ export const getProfile = cache(async (username: string) => {
       : Promise.resolve(0),
   ]);
 
-  return {
+  const profile = {
     id,
     username: user.username,
     name: user.name || user.username,
@@ -48,6 +48,13 @@ export const getProfile = cache(async (username: string) => {
     counts,
     mutualCount,
   };
+
+  return { profile, privacy, record: user, viewerId };
 });
 
-export type Profile = NonNullable<Awaited<ReturnType<typeof getProfile>>>;
+export async function getProfile(username: string) {
+  return (await getProfileContext(username))?.profile ?? null;
+}
+
+export type ProfileContext = NonNullable<Awaited<ReturnType<typeof getProfileContext>>>;
+export type Profile = ProfileContext["profile"];

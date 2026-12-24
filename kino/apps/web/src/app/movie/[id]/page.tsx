@@ -11,6 +11,7 @@ import { RecommendationsSection } from "@/components/features/media/recommendati
 import { getMovie, getCollection, getMediaImages } from "@/lib/tmdb/details";
 import { getMovieRecommendations } from "@/lib/tmdb/discover";
 import { getWatchEntryForMedia } from "@/lib/actions/tracking";
+import { TitleCommunity } from "@/components/features/media/title-community";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -125,6 +126,12 @@ export default async function MoviePage({ params }: Props) {
         <CastSection cast={cast} />
         <CrewSection crew={crew} />
         <VideosSection videos={videos} />
+        <TitleCommunity
+          tmdbId={tmdbId}
+          mediaType='movie'
+          title={movie.title}
+          posterPath={movie.poster_path}
+        />
         <RecommendationsSection movies={recommendations.results} />
       </main>
 

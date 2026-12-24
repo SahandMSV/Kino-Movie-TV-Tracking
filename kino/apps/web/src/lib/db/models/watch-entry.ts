@@ -9,6 +9,7 @@ const WatchedEpisodeSchema = new Schema(
   {
     season: { type: Number, required: true, min: 0 },
     episode: { type: Number, required: true, min: 1 },
+    watchedAt: { type: Date, default: null },
   },
   { _id: false },
 );
@@ -55,6 +56,10 @@ const WatchEntrySchema = new Schema(
       max: 10,
       default: null,
     },
+    ratedAt: {
+      type: Date,
+      default: null,
+    },
     notes: {
       type: String,
       maxlength: 4000,
@@ -78,6 +83,7 @@ const WatchEntrySchema = new Schema(
 
 WatchEntrySchema.index({ userId: 1, tmdbId: 1, mediaType: 1 }, { unique: true });
 WatchEntrySchema.index({ userId: 1, status: 1, updatedAt: -1 });
+WatchEntrySchema.index({ tmdbId: 1, mediaType: 1, updatedAt: -1 });
 
 export type WatchEntryDocument = InferSchemaType<typeof WatchEntrySchema> & {
   _id: Types.ObjectId;

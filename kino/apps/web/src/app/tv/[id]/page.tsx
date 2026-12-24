@@ -11,6 +11,7 @@ import { EpisodeProgress } from "@/components/features/media/episode-progress";
 import { getTv, getMediaImages } from "@/lib/tmdb/details";
 import { getTvRecommendations } from "@/lib/tmdb/discover";
 import { getWatchEntryForMedia } from "@/lib/actions/tracking";
+import { TitleCommunity } from "@/components/features/media/title-community";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -149,6 +150,12 @@ export default async function TvPage({ params }: Props) {
         <CastSection cast={cast} />
         <CrewSection crew={crew} />
         <VideosSection videos={videos} />
+        <TitleCommunity
+          tmdbId={tmdbId}
+          mediaType='tv'
+          title={show.name}
+          posterPath={show.poster_path}
+        />
         <RecommendationsSection shows={recommendations.results} />
       </main>
 

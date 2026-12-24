@@ -9,18 +9,17 @@ import { PeopleList } from "./people-list";
 
 type FriendsViewProps = {
   tab: FriendsTab;
-  query: string;
   counts: Record<"friends" | "following" | "followers" | "requests", number>;
 };
 
-export function FriendsView({ tab, query, counts }: FriendsViewProps) {
+export function FriendsView({ tab, counts }: FriendsViewProps) {
   const { t } = useTranslate();
 
   return (
     <div className='space-y-6'>
       <div>
         <h1 className='text-3xl font-semibold tracking-tight'>{t("social.people")}</h1>
-        <p className='text-muted-foreground mt-1 text-sm'>{t("social.people_subtitle")}</p>
+        <p className='mt-1 text-sm text-muted-foreground'>{t("social.people_subtitle")}</p>
       </div>
 
       <nav className='flex scrollbar-none gap-1 overflow-x-auto'>
@@ -44,16 +43,16 @@ export function FriendsView({ tab, query, counts }: FriendsViewProps) {
       {tab === "requests" ? (
         <div className='space-y-8'>
           <section className='space-y-2'>
-            <h2 className='text-muted-foreground text-sm font-medium'>{t("social.incoming")}</h2>
+            <h2 className='text-sm font-medium text-muted-foreground'>{t("social.incoming")}</h2>
             <PeopleList key='incoming' list='incoming' />
           </section>
           <section className='space-y-2'>
-            <h2 className='text-muted-foreground text-sm font-medium'>{t("social.outgoing")}</h2>
+            <h2 className='text-sm font-medium text-muted-foreground'>{t("social.outgoing")}</h2>
             <PeopleList key='outgoing' list='outgoing' />
           </section>
         </div>
       ) : tab === "find" ? (
-        <PeopleList key={`find-${query}`} list='search' initialQuery={query} />
+        <PeopleList key='find' list='search' />
       ) : (
         <PeopleList key={tab} list={tab} />
       )}

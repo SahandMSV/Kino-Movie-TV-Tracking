@@ -19,7 +19,10 @@ import type {
   PersonActivity,
   PrivacySettings,
   Relationship,
+  StatVisibility,
+  TitleRef,
 } from "./constants";
+import { visibleWatchingNow, type StoredWatchingNow } from "./watching";
 
 export const PEOPLE_PAGE_SIZE = 24;
 
@@ -30,9 +33,12 @@ export type UserRecord = {
   image?: string | null;
   bio?: string | null;
   privacy?: Partial<PrivacySettings> | null;
+  favorites?: TitleRef[] | null;
+  watchingNow?: StoredWatchingNow | null;
+  statVisibility?: StatVisibility | null;
 };
 
-const USER_FIELDS = "username name image bio privacy";
+const USER_FIELDS = "username name image bio privacy favorites watchingNow statVisibility";
 
 type Edge = { id: string; at: number };
 
@@ -108,10 +114,20 @@ export async function getMutualFriendCount(viewerId: string, ownerId: string) {
 }
 
 async function getActivity(
-  ownerId: Types.ObjectId,
+  user: UserRecord,
   relationship: Relationship,
   privacy: PrivacySettings,
 ): Promise<PersonActivity | null> {
+  const ownerId = user._id;
+  const watching = visibleWatchingNow(user.watchingNow, relationship, privacy);
+  if (watching) {
+    return {
+      kind: "watching",
+      title: watching.title,
+      href: `/${watching.mediaType}/${watching.tmdbId}`,
+    };
+  }
+
   const progressFilter = visibleEntryFilter(relationship, privacy, "progress");
   if (progressFilter) {
     const entry = await WatchEntry.findOne({ userId: ownerId, ...progressFilter })
@@ -189,7 +205,7 @@ async function toPeople(
         mutualCount,
         activity:
           withActivity && !relationship.muted && !relationship.isSelf
-            ? await getActivity(user._id, relationship, privacy)
+            ? await getActivity(user, relationship, privacy)
             : null,
       };
     }),

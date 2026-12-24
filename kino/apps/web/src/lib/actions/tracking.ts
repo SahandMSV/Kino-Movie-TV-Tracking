@@ -96,6 +96,22 @@ function uniqueEpisodes(list: WatchedEpisode[]): WatchedEpisode[] {
   return out.sort((a, b) => a.season - b.season || a.episode - b.episode);
 }
 
+type StoredEpisode = WatchedEpisode & { watchedAt: Date | null };
+
+function stampEpisodes(next: WatchedEpisode[], previous: unknown): StoredEpisode[] {
+  const stored = new Map(
+    (Array.isArray(previous) ? (previous as StoredEpisode[]) : []).map(e => [
+      episodeKey(e),
+      e.watchedAt ?? null,
+    ]),
+  );
+  const now = new Date();
+  return next.map(({ season, episode }) => {
+    const key = episodeKey({ season, episode });
+    return { season, episode, watchedAt: stored.has(key) ? stored.get(key)! : now };
+  });
+}
+
 export async function setWatchStatus(input: {
   tmdbId: number;
   mediaType: "movie" | "tv";
@@ -170,7 +186,10 @@ export async function setRatingAndNotes(input: {
     }
 
     const update: Record<string, unknown> = {};
-    if (rating !== undefined) update.rating = rating;
+    if (rating !== undefined && rating !== (existing.rating ?? null)) {
+      update.rating = rating;
+      update.ratedAt = rating === null ? null : new Date();
+    }
     if (notes !== undefined) update.notes = notes === "" ? null : notes;
 
     const entry = await WatchEntry.findOneAndUpdate(
@@ -264,7 +283,7 @@ export async function toggleEpisodeWatched(input: {
       { userId, tmdbId, mediaType: "tv" },
       {
         $set: {
-          watchedEpisodes: next,
+          watchedEpisodes: stampEpisodes(next, existing.watchedEpisodes),
           title,
           posterPath: posterPath ?? (existing.posterPath as string | null) ?? null,
           ...(shouldPromote ? { status: "plan_to_watch" as WatchStatus, watchedAt: null } : {}),
@@ -328,7 +347,7 @@ export async function setSeasonWatched(input: {
       { userId, tmdbId, mediaType: "tv" },
       {
         $set: {
-          watchedEpisodes: next,
+          watchedEpisodes: stampEpisodes(next, existing.watchedEpisodes),
           title,
           posterPath: posterPath ?? (existing.posterPath as string | null) ?? null,
           ...(shouldPromote ? { status: "plan_to_watch" as WatchStatus, watchedAt: null } : {}),
