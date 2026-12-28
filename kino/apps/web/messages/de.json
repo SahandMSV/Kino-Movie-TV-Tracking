@@ -36,7 +36,8 @@
     "sign_out": "Abmelden",
     "settings": "Einstellungen",
     "profile": "Profil",
-    "friends": "Freunde"
+    "friends": "Freunde",
+    "activity": "Aktivität"
   },
   "auth": {
     "welcome_back": "Willkommen zurück",
@@ -352,5 +353,40 @@
     "average_difference": "Bei gemeinsam bewerteten Titeln weichen eure Noten im Schnitt um {value} Punkte ab.",
     "ratings": "Du {mine}/10 · {name} {theirs}/10",
     "watchlist": "Auf beiden Watchlists"
+  },
+  "feed": {
+    "title": "Aktivität",
+    "subtitle": "Was die Personen, denen du folgst, angesehen haben.",
+    "filter_all": "Alle",
+    "filter_watching": "Angesehen",
+    "filter_ratings": "Bewertungen & Rezensionen",
+    "filter_lists": "Listen",
+    "types": "Aktivitätstypen",
+    "type_watched": "Gesehene Filme",
+    "type_completed": "Beendete Serien",
+    "type_episodes": "Gesehene Folgen",
+    "type_rated": "Bewertungen",
+    "type_review": "Rezensionen",
+    "type_list": "Listen",
+    "event_watched": "hat einen Film gesehen",
+    "event_completed": "hat eine Serie beendet",
+    "event_episodes": "{count, plural, one {hat eine Folge gesehen} other {hat # Folgen gesehen}}",
+    "event_rated": "hat bewertet",
+    "event_review": "hat rezensiert",
+    "event_list": "{count, plural, one {hat eine Liste mit # Titel veröffentlicht} other {hat eine Liste mit # Titeln veröffentlicht}}",
+    "empty": "Noch nichts vorhanden.",
+    "empty_following": "Folge Personen, um ihre Aktivitäten hier zu sehen.",
+    "find_people": "Personen finden",
+    "save": "Zur Watchlist",
+    "saved": "Gespeichert"
+  },
+  "spoilers": {
+    "contains": "Enthält Spoiler",
+    "reveal": "Anzeigen",
+    "warning": "Diese Rezension enthält Spoiler",
+    "episode_hidden": "Folge wegen Spoilergefahr ausgeblendet",
+    "watching_hidden": "Schaut {title}",
+    "reveal_title": "Folgentitel anzeigen",
+    "hide_toggle": "Spoiler ausblenden"
   }
 }

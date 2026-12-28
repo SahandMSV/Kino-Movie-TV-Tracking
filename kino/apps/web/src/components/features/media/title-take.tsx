@@ -14,6 +14,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { createList, setListItem } from "@/lib/actions/lists";
 import { endWatchingNow, setWatchingNowVisibility, startWatchingNow } from "@/lib/actions/profile";
@@ -36,6 +37,7 @@ export function TitleTake({ title, mine }: TitleTakeProps) {
   const [rating, setRating] = useState(mine.rating);
   const [body, setBody] = useState(mine.review?.body ?? "");
   const [visibility, setVisibility] = useState<Visibility | null>(mine.review?.visibility ?? null);
+  const [spoiler, setSpoiler] = useState(mine.review?.spoiler ?? false);
   const [newList, setNewList] = useState<string | null>(null);
   const { tmdbId, mediaType } = title;
 
@@ -182,12 +184,16 @@ export function TitleTake({ title, mine }: TitleTakeProps) {
         />
         <div className='flex flex-wrap items-center gap-2'>
           <VisibilitySelect value={visibility} onChange={setVisibility} />
+          <label className='flex items-center gap-2 text-sm'>
+            <Switch checked={spoiler} onCheckedChange={setSpoiler} />
+            {t("spoilers.contains")}
+          </label>
           <Button
             size='sm'
             disabled={isPending || !body.trim()}
             onClick={() =>
               run(
-                () => saveReview({ ...title, body, visibility }),
+                () => saveReview({ ...title, body, visibility, spoiler }),
                 () => toast.success(t("settings.saved")),
               )
             }

@@ -82,10 +82,13 @@ export function WatchedView({ username, params, items, total, hasMore }: Watched
     <li key={item.key} className='flex items-center justify-between gap-3 py-2 text-sm'>
       <Link href={`/${item.mediaType}/${item.tmdbId}`} className='min-w-0 truncate hover:underline'>
         {item.title}
-        {item.season !== null ? (
+        {item.season !== null || item.episodeHidden ? (
           <span className='text-muted-foreground'>
             {" "}
-            · {format.episode(item.season, item.episode)}
+            ·{" "}
+            {item.episodeHidden
+              ? t("spoilers.episode_hidden")
+              : format.episode(item.season, item.episode)}
           </span>
         ) : null}
       </Link>

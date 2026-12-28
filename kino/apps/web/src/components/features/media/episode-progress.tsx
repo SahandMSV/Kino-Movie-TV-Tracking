@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { ArrowDownUp, Check, Hash, Loader2, Play, Sparkles } from "lucide-react";
+import { ArrowDownUp, Check, Eye, EyeOff, Hash, Loader2, Play, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslate } from "@tolgee/react";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ type EpisodeProgressProps = {
   seasons: TvSeasonSummary[];
   initialWatched?: WatchedEpisode[];
   hasStatus: boolean;
+  completed: boolean;
 };
 
 function epKey(season: number, episode: number) {
@@ -53,6 +54,7 @@ export function EpisodeProgress({
   seasons,
   initialWatched = [],
   hasStatus,
+  completed,
 }: EpisodeProgressProps) {
   const { t } = useTranslate();
   const [watched, setWatched] = useState<Set<string>>(
@@ -63,6 +65,8 @@ export function EpisodeProgress({
   const [loadingSeason, setLoadingSeason] = useState<number | null>(null);
   const [busySeason, setBusySeason] = useState<number | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
+  const [hideSpoilers, setHideSpoilers] = usePersistedBoolean("kino:episodes:hide-spoilers", true);
 
   // View preferences (persisted per browser)
   const [latestFirst, setLatestFirst] = usePersistedBoolean("kino:episodes:latest-first", false);
@@ -86,6 +90,20 @@ export function EpisodeProgress({
   const specials = useMemo(() => seasons.find(s => s.season_number === 0) ?? null, [seasons]);
 
   const absoluteOffsets = useMemo(() => buildAbsoluteOffsets(seasons), [seasons]);
+
+  const furthest = Math.max(
+    0,
+    ...[...watched].map(key => {
+      const [season, episode] = key.split(":").map(Number);
+      return season > 0 ? season * 100_000 + episode : 0;
+    }),
+  );
+
+  const isSpoiler = (season: number, episode: number) => {
+    const key = epKey(season, episode);
+    if (!hideSpoilers || completed || watched.has(key) || revealed.has(key)) return false;
+    return season === 0 || season * 100_000 + episode > furthest;
+  };
 
   const countWatchedIn = (seasonNumber: number) => {
     let count = 0;
@@ -267,6 +285,7 @@ export function EpisodeProgress({
 
   const renderEpisodeRow = (seasonNumber: number, ep: TvEpisode) => {
     const isWatched = watched.has(epKey(seasonNumber, ep.episode_number));
+    const spoiler = isSpoiler(seasonNumber, ep.episode_number);
     const still = posterUrl(ep.still_path, "w185");
     const shownNumber = displayEpisodeNumber(
       seasonNumber,
@@ -313,7 +332,12 @@ export function EpisodeProgress({
 
           {/* Still */}
           <div className='relative hidden h-14 w-[100px] shrink-0 overflow-hidden rounded-md bg-muted sm:block'>
-            <MediaImage src={still} alt='' variant='thumb' />
+            <MediaImage
+              src={still}
+              alt=''
+              variant='thumb'
+              imgClassName={spoiler ? "scale-110 blur-lg" : undefined}
+            />
           </div>
 
           {/* Content */}
@@ -327,9 +351,22 @@ export function EpisodeProgress({
                       ? `E${shownNumber}`
                       : `S${String(seasonNumber).padStart(2, "0")} · E${String(ep.episode_number).padStart(2, "0")}`}
                 </p>
-                <p className='mt-0.5 truncate text-sm font-medium leading-snug'>
-                  {ep.name || `Episode ${ep.episode_number}`}
-                </p>
+                {spoiler ? (
+                  <button
+                    type='button'
+                    onClick={() =>
+                      setRevealed(prev => new Set(prev).add(epKey(seasonNumber, ep.episode_number)))
+                    }
+                    className='mt-0.5 flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground'
+                  >
+                    <Eye className='size-3.5' />
+                    {t("spoilers.reveal_title")}
+                  </button>
+                ) : (
+                  <p className='mt-0.5 truncate text-sm font-medium leading-snug'>
+                    {ep.name || `Episode ${ep.episode_number}`}
+                  </p>
+                )}
                 {metaParts.length > 0 ? (
                   <p className='mt-0.5 truncate text-xs text-muted-foreground'>
                     {metaParts.join(" · ")}
@@ -420,6 +457,19 @@ export function EpisodeProgress({
         >
           <Hash className='size-3.5' />
           {t("episodes.absolute_numbering")}
+        </Button>
+        <Button
+          type='button'
+          size='sm'
+          variant={hideSpoilers ? "secondary" : "outline"}
+          aria-pressed={hideSpoilers}
+          onClick={() => {
+            setRevealed(new Set());
+            setHideSpoilers(!hideSpoilers);
+          }}
+        >
+          <EyeOff className='size-3.5' />
+          {t("spoilers.hide_toggle")}
         </Button>
         {specials ? (
           <Button

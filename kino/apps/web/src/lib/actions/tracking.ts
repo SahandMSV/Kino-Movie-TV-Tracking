@@ -10,6 +10,12 @@ import {
   type WatchStatus,
   type WatchedEpisode,
 } from "@/lib/db/models/watch-entry";
+import {
+  recordRatingActivity,
+  recordStatusActivity,
+  removeTitleActivity,
+  syncEpisodeActivity,
+} from "@/lib/social/activity";
 import { getPosterPath } from "@/lib/tmdb/details";
 
 const mediaTypeSchema = z.enum(["movie", "tv"]);
@@ -145,6 +151,8 @@ export async function setWatchStatus(input: {
       { upsert: true, new: true },
     ).lean();
 
+    await recordStatusActivity(userId, { tmdbId, mediaType, status, watchedAt });
+
     revalidatePath(`/movie/${tmdbId}`);
     revalidatePath(`/tv/${tmdbId}`);
     revalidatePath("/watchlist");
@@ -198,6 +206,10 @@ export async function setRatingAndNotes(input: {
       { new: true },
     ).lean();
 
+    if (update.rating !== undefined) {
+      await recordRatingActivity(userId, { tmdbId, mediaType }, update.rating !== null);
+    }
+
     revalidatePath(`/movie/${tmdbId}`);
     revalidatePath(`/tv/${tmdbId}`);
     revalidatePath("/watchlist");
@@ -231,6 +243,7 @@ export async function removeWatchEntry(input: {
   try {
     await connectMongoose();
     await WatchEntry.deleteOne({ userId, tmdbId, mediaType });
+    await removeTitleActivity(userId, { tmdbId, mediaType });
 
     revalidatePath(`/movie/${tmdbId}`);
     revalidatePath(`/tv/${tmdbId}`);
@@ -291,6 +304,8 @@ export async function toggleEpisodeWatched(input: {
       },
       { new: true },
     ).lean();
+
+    await syncEpisodeActivity(userId, tmdbId, entry!.watchedEpisodes);
 
     revalidatePath(`/tv/${tmdbId}`);
     revalidatePath("/progress");
@@ -355,6 +370,8 @@ export async function setSeasonWatched(input: {
       },
       { new: true },
     ).lean();
+
+    await syncEpisodeActivity(userId, tmdbId, entry!.watchedEpisodes);
 
     revalidatePath(`/tv/${tmdbId}`);
     revalidatePath("/progress");

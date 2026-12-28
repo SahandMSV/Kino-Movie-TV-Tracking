@@ -3,7 +3,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bookmark, Clapperboard, LogOut, Search, Settings, UserRound, Users } from "lucide-react";
+import {
+  Activity,
+  Bookmark,
+  Clapperboard,
+  LogOut,
+  Search,
+  Settings,
+  UserRound,
+  Users,
+} from "lucide-react";
 import { signOut } from "next-auth/react";
 import { toast } from "sonner";
 import { useTranslate } from "@tolgee/react";
@@ -95,6 +104,17 @@ export function AppNavbar({ user }: AppNavbarProps) {
             {isLoggedIn ? (
               <>
                 <Link
+                  href='/activity'
+                  aria-label={t("nav.activity")}
+                  className={cn(
+                    buttonVariants({ variant: "ghost", size: "icon" }),
+                    "hidden sm:inline-flex",
+                  )}
+                >
+                  <Activity className='size-4' />
+                </Link>
+
+                <Link
                   href='/watchlist'
                   aria-label={t("nav.watchlist")}
                   className={cn(
@@ -171,6 +191,13 @@ export function AppNavbar({ user }: AppNavbarProps) {
                       <DropdownMenuItem onClick={() => router.push("/settings")}>
                         <Settings className='mr-2 size-4' />
                         {t("nav.settings")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className='sm:hidden'
+                        onClick={() => router.push("/activity")}
+                      >
+                        <Activity className='mr-2 size-4' />
+                        {t("nav.activity")}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         className='sm:hidden'

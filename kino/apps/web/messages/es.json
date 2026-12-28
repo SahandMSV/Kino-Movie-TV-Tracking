@@ -36,7 +36,8 @@
     "sign_out": "Cerrar sesión",
     "settings": "Ajustes",
     "profile": "Perfil",
-    "friends": "Amigos"
+    "friends": "Amigos",
+    "activity": "Actividad"
   },
   "auth": {
     "welcome_back": "Bienvenido de nuevo",
@@ -352,5 +353,40 @@
     "average_difference": "En los títulos que ambos valorasteis, la diferencia media es de {value} puntos.",
     "ratings": "Tú {mine}/10 · {name} {theirs}/10",
     "watchlist": "En ambas listas"
+  },
+  "feed": {
+    "title": "Actividad",
+    "subtitle": "Lo que han visto las personas que sigues.",
+    "filter_all": "Todo",
+    "filter_watching": "Visionado",
+    "filter_ratings": "Valoraciones y reseñas",
+    "filter_lists": "Listas",
+    "types": "Tipos de actividad",
+    "type_watched": "Películas vistas",
+    "type_completed": "Series terminadas",
+    "type_episodes": "Episodios vistos",
+    "type_rated": "Valoraciones",
+    "type_review": "Reseñas",
+    "type_list": "Listas",
+    "event_watched": "vio una película",
+    "event_completed": "terminó una serie",
+    "event_episodes": "{count, plural, one {vio un episodio} other {vio # episodios}}",
+    "event_rated": "valoró",
+    "event_review": "reseñó",
+    "event_list": "{count, plural, one {publicó una lista con # título} other {publicó una lista con # títulos}}",
+    "empty": "Aún no hay nada.",
+    "empty_following": "Sigue a otras personas para ver aquí su actividad.",
+    "find_people": "Buscar personas",
+    "save": "Añadir a pendientes",
+    "saved": "Guardado"
+  },
+  "spoilers": {
+    "contains": "Contiene spoilers",
+    "reveal": "Mostrar",
+    "warning": "Esta reseña contiene spoilers",
+    "episode_hidden": "Episodio oculto para evitar spoilers",
+    "watching_hidden": "Viendo {title}",
+    "reveal_title": "Mostrar título del episodio",
+    "hide_toggle": "Ocultar spoilers"
   }
 }

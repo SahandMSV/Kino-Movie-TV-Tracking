@@ -69,7 +69,11 @@ export function OverviewView({
               <PosterTile
                 key={item.key}
                 item={item}
-                caption={format.episode(item.season, item.episode)}
+                caption={
+                  item.episodeHidden
+                    ? t("spoilers.episode_hidden")
+                    : format.episode(item.season, item.episode)
+                }
               />
             ))}
           </div>

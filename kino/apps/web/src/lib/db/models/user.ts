@@ -1,5 +1,6 @@
 import { Schema, model, models, type InferSchemaType } from "mongoose";
 import {
+  ACTIVITY_TYPES,
   DEFAULT_PRIVACY,
   PRIVACY_RESOURCES,
   STAT_KEYS,
@@ -91,6 +92,7 @@ const UserSchema = new Schema(
     favorites: { type: [FavoriteSchema], default: [] },
     watchingNow: { type: WatchingNowSchema, default: null },
     statVisibility: statFields,
+    feedHiddenTypes: { type: [{ type: String, enum: ACTIVITY_TYPES }], default: [] },
     trakt: {
       connected: { type: Boolean, default: false },
       username: { type: String, default: null },

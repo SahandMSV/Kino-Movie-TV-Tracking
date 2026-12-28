@@ -6,6 +6,7 @@ import { Star } from "lucide-react";
 import { ListCards } from "@/components/features/profile/list-cards";
 import { useFormat } from "@/components/features/profile/use-format";
 import { RelationshipActions } from "@/components/features/social/relationship-actions";
+import { SpoilerText } from "@/components/features/social/spoiler-text";
 import { UserAvatar } from "@/components/features/social/user-avatar";
 import type { RatedPerson, TitleCommunityData } from "@/lib/social/community";
 import type { TitleRef } from "@/lib/social/constants";
@@ -90,7 +91,9 @@ export function CommunityView({ title, data }: { title: TitleRef; data: TitleCom
                     />
                   ) : null}
                 </div>
-                <p className='text-sm break-words whitespace-pre-line'>{review.body}</p>
+                <SpoilerText hidden={review.spoiler}>
+                  <p className='text-sm break-words whitespace-pre-line'>{review.body}</p>
+                </SpoilerText>
               </li>
             ))}
           </ul>

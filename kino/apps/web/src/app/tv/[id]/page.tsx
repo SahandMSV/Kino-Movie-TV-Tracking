@@ -144,6 +144,7 @@ export default async function TvPage({ params }: Props) {
             seasons={show.seasons ?? []}
             initialWatched={watchEntry?.watchedEpisodes ?? []}
             hasStatus={!!watchEntry?.status}
+            completed={watchEntry?.status === "watched"}
           />
         ) : null}
 

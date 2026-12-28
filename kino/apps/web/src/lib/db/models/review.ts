@@ -9,6 +9,7 @@ export type ReviewDocument = {
   posterPath: string | null;
   body: string;
   visibility: Visibility | null;
+  spoiler: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -22,6 +23,7 @@ const ReviewSchema = new Schema<ReviewDocument>(
     posterPath: { type: String, default: null },
     body: { type: String, required: true, trim: true, maxlength: 5000 },
     visibility: { type: String, enum: [...VISIBILITIES, null], default: null },
+    spoiler: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

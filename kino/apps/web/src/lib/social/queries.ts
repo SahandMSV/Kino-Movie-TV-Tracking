@@ -22,6 +22,7 @@ import type {
   StatVisibility,
   TitleRef,
 } from "./constants";
+import { protectEpisodes } from "./spoilers";
 import { visibleWatchingNow, type StoredWatchingNow } from "./watching";
 
 export const PEOPLE_PAGE_SIZE = 24;
@@ -114,6 +115,7 @@ export async function getMutualFriendCount(viewerId: string, ownerId: string) {
 }
 
 async function getActivity(
+  viewerId: string,
   user: UserRecord,
   relationship: Relationship,
   privacy: PrivacySettings,
@@ -140,12 +142,18 @@ async function getActivity(
       )
       .at(0);
     if (entry && latest) {
+      const [progress] = await protectEpisodes(
+        [{ tmdbId: entry.tmdbId as number, season: latest.season, episode: latest.episode }],
+        viewerId,
+        relationship.isSelf,
+      );
       return {
         kind: "progress",
         title: entry.title,
         href: `/tv/${entry.tmdbId}`,
-        season: latest.season,
-        episode: latest.episode,
+        season: progress.season,
+        episode: progress.episode,
+        episodeHidden: progress.episodeHidden,
       };
     }
   }
@@ -205,7 +213,7 @@ async function toPeople(
         mutualCount,
         activity:
           withActivity && !relationship.muted && !relationship.isSelf
-            ? await getActivity(user, relationship, privacy)
+            ? await getActivity(viewerId, user, relationship, privacy)
             : null,
       };
     }),

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslate } from "@tolgee/react";
 import { Star } from "lucide-react";
 import { MediaImage } from "@/components/common/media-image";
+import { SpoilerText } from "@/components/features/social/spoiler-text";
 import type { ActivityItem } from "@/lib/social/constants";
 import { posterUrl } from "@/lib/tmdb/config";
 import { useFormat } from "./use-format";
@@ -38,7 +39,9 @@ export function ActivityList({ items }: { items: ActivityItem[] }) {
             </Link>
             {item.type === "episodes" ? (
               <p className='text-xs text-muted-foreground'>
-                {format.episode(item.season, item.episode)}
+                {item.episodeHidden
+                  ? t("spoilers.episode_hidden")
+                  : format.episode(item.season, item.episode)}
               </p>
             ) : null}
             {item.rating !== null ? (
@@ -48,9 +51,11 @@ export function ActivityList({ items }: { items: ActivityItem[] }) {
               </p>
             ) : null}
             {item.excerpt ? (
-              <p className='line-clamp-3 text-sm break-words text-muted-foreground'>
-                {item.excerpt}
-              </p>
+              <SpoilerText hidden={item.spoiler}>
+                <p className='line-clamp-3 text-sm break-words text-muted-foreground'>
+                  {item.excerpt}
+                </p>
+              </SpoilerText>
             ) : null}
           </div>
         </li>

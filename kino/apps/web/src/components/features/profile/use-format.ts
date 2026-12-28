@@ -16,6 +16,12 @@ export function useFormat() {
     language,
     date: (iso: string) =>
       new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone }).format(new Date(iso)),
+    dateTime: (iso: string) =>
+      new Intl.DateTimeFormat(language, {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone,
+      }).format(new Date(iso)),
     day: (key: string) =>
       new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" }).format(
         new Date(key),

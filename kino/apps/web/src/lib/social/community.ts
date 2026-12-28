@@ -19,13 +19,14 @@ export type TitleReview = {
   body: string;
   rating: number | null;
   createdAt: string;
+  spoiler: boolean;
 };
 
 export type TitleCommunityData = {
   signedIn: boolean;
   mine: {
     rating: number | null;
-    review: { body: string; visibility: Visibility | null } | null;
+    review: { body: string; visibility: Visibility | null; spoiler: boolean } | null;
     watching: WatchingNow | null;
     lists: { id: string; name: string; contains: boolean }[];
   } | null;
@@ -122,7 +123,11 @@ export async function getTitleCommunity(
         ? {
             rating: myRating,
             review: myReview
-              ? { body: myReview.body, visibility: myReview.visibility ?? null }
+              ? {
+                  body: myReview.body,
+                  visibility: myReview.visibility ?? null,
+                  spoiler: !!myReview.spoiler,
+                }
               : null,
             watching:
               me.watchingNow?.tmdbId === tmdbId && me.watchingNow.mediaType === mediaType
@@ -156,6 +161,7 @@ export async function getTitleCommunity(
             body: review.body,
             rating: visibleRatings.get(person.id) ?? null,
             createdAt: new Date(review.createdAt).toISOString(),
+            spoiler: !person.relationship.isSelf && !!review.spoiler,
           },
         ];
       })

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Review } from "@/lib/db/models/review";
+import { recordReviewActivity, removeReviewActivity } from "@/lib/social/activity";
 import { VISIBILITIES } from "@/lib/social/constants";
 import { titleSchema } from "@/lib/social/schemas";
 import { getViewerId } from "@/lib/social/session";
@@ -10,6 +11,7 @@ import { getViewerId } from "@/lib/social/session";
 const reviewSchema = titleSchema.extend({
   body: z.string().trim().min(1).max(5000),
   visibility: z.enum(VISIBILITIES).nullable(),
+  spoiler: z.boolean().default(false),
 });
 
 export async function saveReview(
@@ -26,6 +28,7 @@ export async function saveReview(
       { $set: data },
       { upsert: true },
     );
+    await recordReviewActivity(viewerId, { tmdbId, mediaType });
     revalidatePath("/", "layout");
     return {};
   } catch (err) {
@@ -44,6 +47,7 @@ export async function deleteReview(input: {
     if (!viewerId || !parsed.success) return { error: true };
 
     await Review.deleteOne({ userId: viewerId, ...parsed.data });
+    await removeReviewActivity(viewerId, parsed.data);
     revalidatePath("/", "layout");
     return {};
   } catch (err) {

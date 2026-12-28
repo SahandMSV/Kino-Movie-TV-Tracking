@@ -36,7 +36,8 @@
     "sign_out": "Se déconnecter",
     "settings": "Paramètres",
     "profile": "Profil",
-    "friends": "Amis"
+    "friends": "Amis",
+    "activity": "Activité"
   },
   "auth": {
     "welcome_back": "Bon retour",
@@ -352,5 +353,40 @@
     "average_difference": "Sur les titres notés par vous deux, l’écart moyen est de {value} points.",
     "ratings": "Vous {mine}/10 · {name} {theirs}/10",
     "watchlist": "Dans vos deux listes à voir"
+  },
+  "feed": {
+    "title": "Activité",
+    "subtitle": "Ce que les personnes que vous suivez ont regardé.",
+    "filter_all": "Tout",
+    "filter_watching": "Visionnages",
+    "filter_ratings": "Notes et critiques",
+    "filter_lists": "Listes",
+    "types": "Types d’activité",
+    "type_watched": "Films vus",
+    "type_completed": "Séries terminées",
+    "type_episodes": "Épisodes vus",
+    "type_rated": "Notes",
+    "type_review": "Critiques",
+    "type_list": "Listes",
+    "event_watched": "a regardé un film",
+    "event_completed": "a terminé une série",
+    "event_episodes": "{count, plural, one {a regardé un épisode} other {a regardé # épisodes}}",
+    "event_rated": "a noté",
+    "event_review": "a critiqué",
+    "event_list": "{count, plural, one {a publié une liste de # titre} other {a publié une liste de # titres}}",
+    "empty": "Rien pour le moment.",
+    "empty_following": "Suivez des personnes pour voir leur activité ici.",
+    "find_people": "Trouver des personnes",
+    "save": "Ajouter à ma liste",
+    "saved": "Enregistré"
+  },
+  "spoilers": {
+    "contains": "Contient des spoilers",
+    "reveal": "Afficher",
+    "warning": "Cette critique contient des spoilers",
+    "episode_hidden": "Épisode masqué pour éviter les spoilers",
+    "watching_hidden": "Regarde {title}",
+    "reveal_title": "Afficher le titre de l’épisode",
+    "hide_toggle": "Masquer les spoilers"
   }
 }

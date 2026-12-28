@@ -71,9 +71,32 @@ export type WatchingNow = TitleRef & {
   visibility: Visibility | null;
 };
 
+export const ACTIVITY_TYPES = [
+  "watched",
+  "completed",
+  "episodes",
+  "rated",
+  "review",
+  "list",
+] as const;
+export type ActivityType = (typeof ACTIVITY_TYPES)[number];
+
+export const FEED_FILTERS = ["all", "watching", "ratings", "lists"] as const;
+export type FeedFilter = (typeof FEED_FILTERS)[number];
+
+export const FEED_FILTER_TYPES: Record<FeedFilter, readonly ActivityType[]> = {
+  all: ACTIVITY_TYPES,
+  watching: ["watched", "completed", "episodes"],
+  ratings: ["rated", "review"],
+  lists: ["list"],
+};
+
+export const FEED_PAGE_SIZE = 20;
+export const FEED_MAX_ITEMS = 300;
+
 export type ActivityItem = TitleRef & {
   key: string;
-  type: "watched" | "completed" | "rated" | "episodes" | "review" | "list";
+  type: ActivityType;
   at: string;
   href: string;
   rating: number | null;
@@ -81,6 +104,13 @@ export type ActivityItem = TitleRef & {
   season: number | null;
   episode: number | null;
   excerpt: string | null;
+  spoiler: boolean;
+  episodeHidden: boolean;
+};
+
+export type FeedItem = ActivityItem & {
+  actor: { id: string; username: string; name: string; image: string | null };
+  canSave: boolean;
 };
 
 export type WatchedItem = TitleRef & {
@@ -89,6 +119,7 @@ export type WatchedItem = TitleRef & {
   rating: number | null;
   season: number | null;
   episode: number | null;
+  episodeHidden?: boolean;
 };
 
 export type ListSummary = {
@@ -166,7 +197,14 @@ export type Relationship = {
 
 export type PersonActivity =
   | { kind: "watching"; title: string; href: string }
-  | { kind: "progress"; title: string; href: string; season: number; episode: number }
+  | {
+      kind: "progress";
+      title: string;
+      href: string;
+      season: number | null;
+      episode: number | null;
+      episodeHidden: boolean;
+    }
   | { kind: "history"; title: string; href: string };
 
 export type Person = {

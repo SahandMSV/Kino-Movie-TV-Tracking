@@ -158,11 +158,13 @@ export function PeopleList({ list, username }: PeopleListProps) {
                       {person.activity.kind === "watching"
                         ? t("watching.activity", { title: person.activity.title })
                         : person.activity.kind === "progress"
-                          ? t("social.activity_progress", {
-                              title: person.activity.title,
-                              season: person.activity.season,
-                              episode: person.activity.episode,
-                            })
+                          ? person.activity.episodeHidden
+                            ? t("spoilers.watching_hidden", { title: person.activity.title })
+                            : t("social.activity_progress", {
+                                title: person.activity.title,
+                                season: person.activity.season ?? 0,
+                                episode: person.activity.episode ?? 0,
+                              })
                           : t("social.activity_watched", { title: person.activity.title })}
                     </Link>
                   ) : null}

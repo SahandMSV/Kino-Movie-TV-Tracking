@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { isValidObjectId } from "mongoose";
 import { z } from "zod";
 import { List } from "@/lib/db/models/list";
+import { recordListActivity, removeListActivity } from "@/lib/social/activity";
 import { MAX_LIST_ITEMS, VISIBILITIES, type TitleRef } from "@/lib/social/constants";
 import { titleSchema } from "@/lib/social/schemas";
 import { getViewerId } from "@/lib/social/session";
@@ -48,6 +49,7 @@ export async function createList(
       userId: viewerId,
       items: item ? [item] : [],
     });
+    await recordListActivity(viewerId, list._id.toString());
     return { id: list._id.toString() };
   });
 }
@@ -75,6 +77,7 @@ export async function deleteList(id: string): Promise<ListActionResult> {
     const listId = idSchema.safeParse(id);
     if (!listId.success) return { error: true };
     const result = await List.deleteOne({ _id: listId.data, userId: viewerId });
+    if (result.deletedCount) await removeListActivity(viewerId, listId.data);
     return { error: !result.deletedCount };
   });
 }

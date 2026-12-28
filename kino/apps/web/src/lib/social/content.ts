@@ -4,6 +4,7 @@ import { List, type ListDocument } from "@/lib/db/models/list";
 import { Review } from "@/lib/db/models/review";
 import { WatchEntry } from "@/lib/db/models/watch-entry";
 import { allowedVisibilities, visibleEntryFilter } from "./access";
+import { protectEpisodes } from "./spoilers";
 import type {
   ActivityItem,
   ListSummary,
@@ -103,7 +104,7 @@ export async function getVisibleLists(context: ProfileContext): Promise<ListSumm
 export async function getCurrentlyWatching(context: ProfileContext): Promise<WatchedItem[]> {
   const entries = await findVisibleEntries(context, "progress", 12);
 
-  return entries.map(entry => {
+  const items = entries.map(entry => {
     const latest = [...entry.watchedEpisodes].sort(
       (a, b) => b.season - a.season || b.episode - a.episode,
     )[0];
@@ -116,6 +117,8 @@ export async function getCurrentlyWatching(context: ProfileContext): Promise<Wat
       episode: latest?.episode ?? null,
     };
   });
+
+  return protectEpisodes(items, context.viewerId, context.profile.relationship.isSelf);
 }
 
 function episodeEvents(entries: StoredEntry[]): ActivityItem[] {
@@ -141,9 +144,15 @@ function episodeEvents(entries: StoredEntry[]): ActivityItem[] {
         season: last.season,
         episode: last.episode,
         excerpt: null,
+        spoiler: false,
+        episodeHidden: false,
       };
     });
   });
+}
+
+export function toExcerpt(body: string) {
+  return body.length > 240 ? `${body.slice(0, 240)}…` : body;
 }
 
 export async function getProfileActivity(
@@ -174,7 +183,14 @@ export async function getProfileActivity(
     List.find(visibleDocumentFilter(context, "lists")).sort({ createdAt: -1 }).limit(take).lean(),
   ]);
 
-  const base = { count: 1, season: null, episode: null, excerpt: null };
+  const base = {
+    count: 1,
+    season: null,
+    episode: null,
+    excerpt: null,
+    spoiler: false,
+    episodeHidden: false,
+  };
 
   const items: ActivityItem[] = [
     ...history
@@ -206,7 +222,8 @@ export async function getProfileActivity(
       at: new Date(review.createdAt).toISOString(),
       href: hrefFor(review),
       rating: null,
-      excerpt: review.body.length > 240 ? `${review.body.slice(0, 240)}…` : review.body,
+      excerpt: toExcerpt(review.body),
+      spoiler: !relationship.isSelf && !!review.spoiler,
     })),
     ...lists.map(list => ({
       ...base,
@@ -223,7 +240,10 @@ export async function getProfileActivity(
     })),
   ].sort((a, b) => b.at.localeCompare(a.at));
 
-  return { items: items.slice(0, limit), hasMore: items.length > limit };
+  return {
+    items: await protectEpisodes(items.slice(0, limit), context.viewerId, relationship.isSelf),
+    hasMore: items.length > limit,
+  };
 }
 
 export async function getWatchedItems(
@@ -275,5 +295,13 @@ export async function getWatchedItems(
         : recent,
   );
 
-  return { items: items.slice(0, limit), hasMore: items.length > limit, total: items.length };
+  return {
+    items: await protectEpisodes(
+      items.slice(0, limit),
+      context.viewerId,
+      context.profile.relationship.isSelf,
+    ),
+    hasMore: items.length > limit,
+    total: items.length,
+  };
 }
