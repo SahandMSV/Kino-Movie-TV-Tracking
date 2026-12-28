@@ -93,6 +93,12 @@ const UserSchema = new Schema(
     watchingNow: { type: WatchingNowSchema, default: null },
     statVisibility: statFields,
     feedHiddenTypes: { type: [{ type: String, enum: ACTIVITY_TYPES }], default: [] },
+    notificationPreferences: {
+      connections: { type: Boolean, default: true },
+      interactions: { type: Boolean, default: true },
+      replies: { type: Boolean, default: true },
+      activity: { type: Boolean, default: false },
+    },
     trakt: {
       connected: { type: Boolean, default: false },
       username: { type: String, default: null },

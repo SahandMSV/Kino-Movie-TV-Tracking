@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { isValidObjectId } from "mongoose";
+import { isValidObjectId, Types } from "mongoose";
 import { z } from "zod";
 import { Block } from "@/lib/db/models/block";
 import { Follow } from "@/lib/db/models/follow";
 import { Mute } from "@/lib/db/models/mute";
+import { Notification } from "@/lib/db/models/notification";
 import { User } from "@/lib/db/models/user";
 import {
   canViewConnections,
@@ -23,6 +24,36 @@ import {
 import { getViewerId } from "@/lib/social/session";
 
 export type SocialError = "unauthorized" | "not_found" | "failed";
+
+async function createNotification(
+  recipientId: string,
+  actorId: string,
+  type: "follow" | "follow_request" | "follow_accepted",
+) {
+  if (recipientId === actorId) return;
+  const user = await User.findById(recipientId)
+    .select("notificationPreferences")
+    .lean<{ notificationPreferences?: { connections?: boolean } }>();
+  if (user?.notificationPreferences?.connections === false) return;
+  const rid = new Types.ObjectId(recipientId);
+  const aid = new Types.ObjectId(actorId);
+  await Notification.updateOne(
+    { recipientId: rid, actorId: aid, type, targetId: null },
+    {
+      $setOnInsert: {
+        recipientId: rid,
+        actorId: aid,
+        type,
+        targetType: "user",
+        targetId: null,
+        commentId: null,
+        read: false,
+        createdAt: new Date(),
+      },
+    },
+    { upsert: true },
+  );
+}
 
 export type SocialActionResult = { error?: SocialError };
 
@@ -78,6 +109,8 @@ export async function followUser(targetId: string) {
       await Follow.deleteOne({ followerId: viewerId, followingId: id });
       return { error: "not_found" };
     }
+
+    await createNotification(id, viewerId, isPrivate ? "follow_request" : "follow");
   });
 }
 
@@ -90,10 +123,13 @@ export async function unfollowUser(targetId: string) {
 export async function acceptFollowRequest(targetId: string) {
   return runOnTarget(targetId, async (viewerId, id) => {
     if (await isBlockedBetween(viewerId, id)) return { error: "not_found" };
-    await Follow.updateOne(
+    const result = await Follow.updateOne(
       { followerId: id, followingId: viewerId, status: "pending" },
       { $set: { status: "active", acceptedAt: new Date() } },
     );
+    if (result.modifiedCount > 0) {
+      await createNotification(id, viewerId, "follow_accepted");
+    }
   });
 }
 

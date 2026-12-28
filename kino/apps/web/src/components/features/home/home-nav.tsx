@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
+  Bell,
   Bookmark,
   Clapperboard,
   LogOut,
@@ -31,6 +32,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { SearchModal } from "./search-modal";
 import { getPendingRequestCount } from "@/lib/actions/social";
+import { getUnreadNotificationCount } from "@/lib/actions/notifications";
 import { cn } from "@/lib/utils";
 import { glass } from "@/lib/glass";
 
@@ -50,6 +52,7 @@ export function AppNavbar({ user }: AppNavbarProps) {
   const { t } = useTranslate();
 
   const [requestCount, setRequestCount] = useState(0);
+  const [notifCount, setNotifCount] = useState(0);
   const pathname = usePathname();
 
   const isLoggedIn = !!user;
@@ -59,9 +62,14 @@ export function AppNavbar({ user }: AppNavbarProps) {
   useEffect(() => {
     if (!isLoggedIn) return;
     let active = true;
-    getPendingRequestCount().then(count => {
-      if (active) setRequestCount(count);
-    });
+    Promise.all([getPendingRequestCount(), getUnreadNotificationCount()]).then(
+      ([requests, notifs]) => {
+        if (active) {
+          setRequestCount(requests);
+          setNotifCount(notifs);
+        }
+      },
+    );
     return () => {
       active = false;
     };
@@ -112,6 +120,22 @@ export function AppNavbar({ user }: AppNavbarProps) {
                   )}
                 >
                   <Activity className='size-4' />
+                </Link>
+
+                <Link
+                  href='/notifications'
+                  aria-label={t("nav.notifications")}
+                  className={cn(
+                    buttonVariants({ variant: "ghost", size: "icon" }),
+                    "relative hidden sm:inline-flex",
+                  )}
+                >
+                  <Bell className='size-4' />
+                  {notifCount > 0 ? (
+                    <span className='absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground'>
+                      {notifCount > 9 ? "9+" : notifCount}
+                    </span>
+                  ) : null}
                 </Link>
 
                 <Link
@@ -192,6 +216,15 @@ export function AppNavbar({ user }: AppNavbarProps) {
                         <Settings className='mr-2 size-4' />
                         {t("nav.settings")}
                       </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => router.push("/notifications")}>
+                        <Bell className='mr-2 size-4' />
+                        {t("nav.notifications")}
+                        {notifCount > 0 ? (
+                          <span className='text-muted-foreground ml-auto text-xs tabular-nums'>
+                            {notifCount}
+                          </span>
+                        ) : null}
+                      </DropdownMenuItem>
                       <DropdownMenuItem
                         className='sm:hidden'
                         onClick={() => router.push("/activity")}
@@ -244,4 +277,5 @@ export function AppNavbar({ user }: AppNavbarProps) {
       <SearchModal open={searchOpen} onOpenChange={setSearchOpen} />
     </>
   );
+
 }

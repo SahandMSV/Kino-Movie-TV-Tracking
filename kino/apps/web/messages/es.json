@@ -37,7 +37,8 @@
     "settings": "Ajustes",
     "profile": "Perfil",
     "friends": "Amigos",
-    "activity": "Actividad"
+    "activity": "Actividad",
+    "notifications": "Notificaciones"
   },
   "auth": {
     "welcome_back": "Bienvenido de nuevo",
@@ -388,5 +389,19 @@
     "watching_hidden": "Viendo {title}",
     "reveal_title": "Mostrar título del episodio",
     "hide_toggle": "Ocultar spoilers"
+  },
+  "notifications": {
+    "title": "Notificaciones",
+    "subtitle": "Actualizaciones de personas que sigues e interacciones con tu contenido.",
+    "empty": "Aún no hay notificaciones.",
+    "mark_all": "Marcar todo como leído",
+    "follow": "empezó a seguirte",
+    "follow_request": "solicitó seguirte",
+    "follow_accepted": "aceptó tu solicitud",
+    "like_review": "le gustó tu reseña",
+    "like_list": "le gustó tu lista",
+    "comment_review": "comentó tu reseña",
+    "comment_list": "comentó tu lista",
+    "reply": "respondió a tu comentario"
   }
 }

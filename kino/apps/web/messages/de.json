@@ -37,7 +37,8 @@
     "settings": "Einstellungen",
     "profile": "Profil",
     "friends": "Freunde",
-    "activity": "Aktivität"
+    "activity": "Aktivität",
+    "notifications": "Benachrichtigungen"
   },
   "auth": {
     "welcome_back": "Willkommen zurück",
@@ -388,5 +389,19 @@
     "watching_hidden": "Schaut {title}",
     "reveal_title": "Folgentitel anzeigen",
     "hide_toggle": "Spoiler ausblenden"
+  },
+  "notifications": {
+    "title": "Benachrichtigungen",
+    "subtitle": "Updates von Personen, denen du folgst, und Interaktionen mit deinen Inhalten.",
+    "empty": "Noch keine Benachrichtigungen.",
+    "mark_all": "Alle als gelesen markieren",
+    "follow": "folgt dir jetzt",
+    "follow_request": "möchte dir folgen",
+    "follow_accepted": "hat deine Anfrage angenommen",
+    "like_review": "hat deine Rezension geliked",
+    "like_list": "hat deine Liste geliked",
+    "comment_review": "hat deine Rezension kommentiert",
+    "comment_list": "hat deine Liste kommentiert",
+    "reply": "hat auf deinen Kommentar geantwortet"
   }
 }
