@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { updatePreferences } from "@/lib/actions/settings";
+import { GAP_MODES, type EpisodePreferences, type GapMode } from "@/lib/episodes/preferences";
 import { setLanguage } from "@/tolgee/language";
 import { ALL_LANGUAGES } from "@/tolgee/shared";
 
@@ -34,6 +35,7 @@ type InitialData = {
     language: string;
     theme: string;
     lockEnglishPosters: boolean;
+    episodes: EpisodePreferences;
     trakt: {
       connected: boolean;
       username: string | null;
@@ -63,6 +65,20 @@ export function SettingsForm({ initial }: { initial: InitialData }) {
     initial.preferences.lockEnglishPosters,
   );
 
+  const [episodes, setEpisodes] = useState(initial.preferences.episodes);
+
+  const gapLabels: Record<GapMode, string> = {
+    ask: t("settings.gap_ask"),
+    only: t("settings.gap_only"),
+    all: t("settings.gap_all"),
+  };
+
+  const episodeSwitches = [
+    { key: "hideSpoilers", label: t("settings.hide_spoilers") },
+    { key: "showRatings", label: t("settings.show_ratings") },
+    { key: "latestFirst", label: t("episodes.reverse_order") },
+  ] as const;
+
   const save = () => {
     startTransition(async () => {
       const res = await updatePreferences({
@@ -71,6 +87,7 @@ export function SettingsForm({ initial }: { initial: InitialData }) {
         language: language as (typeof ALL_LANGUAGES)[number],
         theme: theme as "light" | "dark" | "system",
         lockEnglishPosters,
+        episodes,
       });
 
       if (res.error) {
@@ -234,6 +251,52 @@ export function SettingsForm({ initial }: { initial: InitialData }) {
             checked={lockEnglishPosters}
             onCheckedChange={setLockEnglishPosters}
           />
+        </div>
+      </section>
+
+      <Separator />
+
+      <section className='space-y-4'>
+        <div>
+          <h2 className='text-lg font-medium'>{t("episodes.title")}</h2>
+          <p className='text-muted-foreground text-sm'>{t("settings.episodes_desc")}</p>
+        </div>
+        {episodeSwitches.map(({ key, label }) => (
+          <div
+            key={key}
+            className='border-border/60 flex items-center justify-between gap-4 rounded-lg border px-4 py-3'
+          >
+            <Label htmlFor={`episodes-${key}`} className='text-sm font-medium'>
+              {label}
+            </Label>
+            <Switch
+              id={`episodes-${key}`}
+              checked={episodes[key]}
+              onCheckedChange={checked => setEpisodes(prev => ({ ...prev, [key]: checked }))}
+            />
+          </div>
+        ))}
+        <div className='space-y-1.5'>
+          <Label>{t("settings.gap_mode")}</Label>
+          <Select
+            value={episodes.gapMode}
+            onValueChange={value => {
+              if (value !== null) {
+                setEpisodes(prev => ({ ...prev, gapMode: value as GapMode }));
+              }
+            }}
+          >
+            <SelectTrigger className='w-full sm:w-64'>
+              <SelectValue>{gapLabels[episodes.gapMode]}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {GAP_MODES.map(mode => (
+                <SelectItem key={mode} value={mode}>
+                  {gapLabels[mode]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </section>
 

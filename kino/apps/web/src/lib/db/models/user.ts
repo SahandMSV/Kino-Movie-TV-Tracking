@@ -1,4 +1,5 @@
 import { Schema, model, models, type InferSchemaType } from "mongoose";
+import { GAP_MODES } from "@/lib/episodes/preferences";
 import {
   ACTIVITY_TYPES,
   DEFAULT_PRIVACY,
@@ -83,6 +84,12 @@ const UserSchema = new Schema(
       language: { type: String, default: "en" },
       theme: { type: String, default: "system" },
       lockEnglishPosters: { type: Boolean, default: true },
+      episodes: {
+        latestFirst: { type: Boolean, default: false },
+        hideSpoilers: { type: Boolean, default: true },
+        showRatings: { type: Boolean, default: true },
+        gapMode: { type: String, enum: GAP_MODES, default: "ask" },
+      },
     },
     privacy: {
       isPrivate: { type: Boolean, default: DEFAULT_PRIVACY.isPrivate },

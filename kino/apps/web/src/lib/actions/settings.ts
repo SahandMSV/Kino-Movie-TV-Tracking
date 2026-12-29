@@ -5,6 +5,7 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { connectMongoose } from "@/lib/db/mongoose";
 import { User } from "@/lib/db/models/user";
+import { GAP_MODES, toEpisodePreferences } from "@/lib/episodes/preferences";
 import { ALL_LANGUAGES } from "@/tolgee/shared";
 
 const preferencesSchema = z.object({
@@ -13,6 +14,14 @@ const preferencesSchema = z.object({
   lockEnglishPosters: z.boolean().optional(),
   name: z.string().trim().max(80).optional(),
   bio: z.string().trim().max(280).optional(),
+  episodes: z
+    .object({
+      latestFirst: z.boolean(),
+      hideSpoilers: z.boolean(),
+      showRatings: z.boolean(),
+      gapMode: z.enum(GAP_MODES),
+    })
+    .optional(),
 });
 
 export type SettingsActionResult = {
@@ -56,6 +65,10 @@ export async function updatePreferences(
       update.bio = parsed.data.bio || null;
     }
 
+    for (const [key, value] of Object.entries(parsed.data.episodes ?? {})) {
+      update[`preferences.episodes.${key}`] = value;
+    }
+
     await User.findByIdAndUpdate(userId, { $set: update });
 
     revalidatePath("/settings");
@@ -90,6 +103,7 @@ export async function getUserPreferences() {
     language?: string;
     theme?: string;
     lockEnglishPosters?: boolean;
+    episodes?: unknown;
   };
 
   return {
@@ -102,6 +116,7 @@ export async function getUserPreferences() {
       language: preferences.language ?? "en",
       theme: preferences.theme ?? "system",
       lockEnglishPosters: preferences.lockEnglishPosters ?? true,
+      episodes: toEpisodePreferences(preferences.episodes),
       trakt: {
         connected: trakt?.connected ?? false,
         username: trakt?.username ?? null,

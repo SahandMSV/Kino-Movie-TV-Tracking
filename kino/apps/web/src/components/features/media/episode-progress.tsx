@@ -1,20 +1,49 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { ArrowDownUp, Check, Eye, EyeOff, Hash, Loader2, Play, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ArrowDownUp, Check, ChevronDown, EyeOff, Hash, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslate } from "@tolgee/react";
-import { Button } from "@/components/ui/button";
-import { MediaImage } from "@/components/common/media-image";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { EpisodeDialog } from "@/components/features/media/episode-dialog";
+import { EpisodePlaceholders, EpisodeRow } from "@/components/features/media/episode-row";
+import { showUndoToast } from "@/components/features/media/episode-toasts";
 import { SeasonStrip, type SeasonChipData } from "@/components/features/media/season-strip";
-import { usePersistedBoolean } from "@/hooks/use-persisted-boolean";
-import { posterUrl } from "@/lib/tmdb/config";
-import { buildAbsoluteOffsets, displayEpisodeNumber } from "@/lib/tmdb/episode-numbering";
-import { formatRuntime } from "@/lib/tmdb/format";
-import { getTvSeasonAction } from "@/lib/actions/tv-season";
-import { setSeasonWatched, toggleEpisodeWatched } from "@/lib/actions/tracking";
-import type { TvSeasonSummary, TvSeasonDetail, TvEpisode } from "@/lib/tmdb/details";
+import { useSeasonCache } from "@/hooks/use-season-cache";
+import { updateEpisodePreferences, updateShowPreferences } from "@/lib/actions/episode-preferences";
+import { setEpisodesWatched } from "@/lib/actions/tracking";
+import {
+  RANGE_FULL_MAX,
+  RANGE_SIZE,
+  buildRanges,
+  countWatched,
+  epKey,
+  findNextEpisode,
+  isAired,
+  isSeasonFull,
+  parseKey,
+  pickRange,
+  regularSeasonsOf,
+  type EpisodeRange,
+  type EpisodeRef,
+} from "@/lib/episodes/logic";
+import type { EpisodePreferences, ShowPreferences } from "@/lib/episodes/preferences";
+import {
+  createProgressStore,
+  type ActionHandlers,
+  type ProgressAction,
+} from "@/lib/episodes/progress-store";
 import type { WatchedEpisode } from "@/lib/db/models/watch-entry";
+import type { TvSeasonDetail, TvSeasonSummary } from "@/lib/tmdb/details";
+import { buildAbsoluteOffsets, displayEpisodeNumber } from "@/lib/tmdb/episode-numbering";
 import { cn } from "@/lib/utils";
 
 type EpisodeProgressProps = {
@@ -24,28 +53,23 @@ type EpisodeProgressProps = {
   seasons: TvSeasonSummary[];
   initialWatched?: WatchedEpisode[];
   hasStatus: boolean;
-  completed: boolean;
+  initialSeason?: TvSeasonDetail | null;
+  initialOpenSeason?: number | null;
+  preferences: { account: EpisodePreferences; show: ShowPreferences };
+  social?: ReactNode;
 };
 
-function epKey(season: number, episode: number) {
-  return `${season}:${episode}`;
-}
+type ActionKind = { type: "single" } | { type: "major"; label: string } | { type: "undo" };
 
-function formatAirDate(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  // Keep it compact: "Sep 24, 2009"
-  try {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
-    return d.toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  } catch {
-    return iso.slice(0, 10);
-  }
-}
+type GapPrompt = { target: EpisodeRef; earlier: EpisodeRef[] };
+
+const toggleClass = (active: boolean) =>
+  cn(
+    "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+    active
+      ? "border-primary/40 bg-primary/10 text-foreground"
+      : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+  );
 
 export function EpisodeProgress({
   tmdbId,
@@ -54,508 +78,655 @@ export function EpisodeProgress({
   seasons,
   initialWatched = [],
   hasStatus,
-  completed,
+  initialSeason = null,
+  initialOpenSeason = null,
+  preferences,
+  social,
 }: EpisodeProgressProps) {
   const { t } = useTranslate();
-  const [watched, setWatched] = useState<Set<string>>(
-    () => new Set(initialWatched.map(e => epKey(e.season, e.episode))),
+
+  const [store] = useState(() =>
+    createProgressStore(
+      initialWatched.map(e => epKey(e.season, e.episode)),
+      async (keys, watched, stamps) => {
+        const res = await setEpisodesWatched({
+          tmdbId,
+          episodes: keys.map(key => ({
+            ...parseKey(key),
+            watchedAt: watched ? stamps[key] : undefined,
+          })),
+          watched,
+          title,
+          posterPath,
+        });
+        if (res.error || !res.watchedEpisodes) return { ok: false };
+        return {
+          ok: true,
+          watched: res.watchedEpisodes.map(e => epKey(e.season, e.episode)),
+          removed: res.removedStamps,
+        };
+      },
+    ),
   );
-  const [openSeason, setOpenSeason] = useState<number | null>(null);
-  const [seasonCache, setSeasonCache] = useState<Record<number, TvSeasonDetail>>({});
-  const [loadingSeason, setLoadingSeason] = useState<number | null>(null);
+  const watched = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+
+  useEffect(() => {
+    store.sync(initialWatched.map(e => epKey(e.season, e.episode)));
+  }, [initialWatched, store]);
+
+  const regularSeasons = regularSeasonsOf(seasons);
+  const specials = seasons.find(s => s.season_number === 0) ?? null;
+  const offsets = buildAbsoluteOffsets(seasons);
+  const { cache, failed, load } = useSeasonCache(
+    tmdbId,
+    seasons.map(s => s.season_number),
+    initialSeason,
+  );
+
+  const [openSeason, setOpenSeason] = useState<number | null>(
+    initialOpenSeason ?? initialSeason?.season_number ?? null,
+  );
   const [busySeason, setBusySeason] = useState<number | null>(null);
-  const [isPending, startTransition] = useTransition();
-  const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
-  const [hideSpoilers, setHideSpoilers] = usePersistedBoolean("kino:episodes:hide-spoilers", true);
+  const [detecting, setDetecting] = useState<ReadonlySet<string>>(() => new Set());
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
+  const [rangeBySeason, setRangeBySeason] = useState<Record<number, number>>({});
+  const [spoilerOverride, setSpoilerOverride] = useState<boolean | null>(null);
+  const [latestFirst, setLatestFirst] = useState(preferences.account.latestFirst);
+  const [gapMode, setGapMode] = useState(preferences.account.gapMode);
+  const [absolute, setAbsolute] = useState(preferences.show.absoluteNumbering);
+  const [includeSpecials, setIncludeSpecials] = useState(preferences.show.includeSpecials);
+  const [gapPrompt, setGapPrompt] = useState<GapPrompt | null>(null);
+  const [rememberGap, setRememberGap] = useState(false);
+  const [clearPrompt, setClearPrompt] = useState<number | null>(null);
+  const guideRef = useRef<HTMLDivElement>(null);
 
-  // View preferences (persisted per browser)
-  const [latestFirst, setLatestFirst] = usePersistedBoolean("kino:episodes:latest-first", false);
-  const [absoluteNumbering, setAbsoluteNumbering] = usePersistedBoolean(
-    "kino:episodes:absolute",
-    false,
-  );
-  const [includeSpecials, setIncludeSpecials] = usePersistedBoolean(
-    "kino:episodes:include-specials",
-    false,
-  );
+  const hideSpoilers = spoilerOverride ?? preferences.account.hideSpoilers;
+  const showRatings = preferences.account.showRatings;
 
-  const regularSeasons = useMemo(
-    () =>
-      [...seasons]
-        .filter(s => s.season_number > 0)
-        .sort((a, b) => a.season_number - b.season_number),
-    [seasons],
-  );
+  useEffect(() => {
+    if (openSeason != null) void load(openSeason);
+  }, [load, openSeason]);
 
-  const specials = useMemo(() => seasons.find(s => s.season_number === 0) ?? null, [seasons]);
+  const openDetail = openSeason != null ? cache[openSeason] : undefined;
 
-  const absoluteOffsets = useMemo(() => buildAbsoluteOffsets(seasons), [seasons]);
-
-  const furthest = Math.max(
-    0,
-    ...[...watched].map(key => {
-      const [season, episode] = key.split(":").map(Number);
-      return season > 0 ? season * 100_000 + episode : 0;
-    }),
-  );
-
-  const isSpoiler = (season: number, episode: number) => {
-    const key = epKey(season, episode);
-    if (!hideSpoilers || completed || watched.has(key) || revealed.has(key)) return false;
-    return season === 0 || season * 100_000 + episode > furthest;
-  };
-
-  const countWatchedIn = (seasonNumber: number) => {
-    let count = 0;
-    for (const key of watched) {
-      if (key.startsWith(`${seasonNumber}:`)) count += 1;
-    }
-    return count;
-  };
-
-  const seasonStats = (season: TvSeasonSummary) => {
-    const detail = seasonCache[season.season_number];
-    const total = season.episode_count ?? detail?.episodes.length ?? 0;
-    let done = 0;
-    if (detail) {
-      for (const ep of detail.episodes) {
-        if (watched.has(epKey(season.season_number, ep.episode_number))) done += 1;
-      }
-    } else {
-      done = countWatchedIn(season.season_number);
-    }
-    return { watched: total > 0 ? Math.min(done, total) : done, total };
-  };
-
-  const regularTotal = regularSeasons.reduce((sum, s) => sum + (s.episode_count ?? 0), 0);
-  const regularWatched = regularSeasons.reduce((sum, s) => sum + seasonStats(s).watched, 0);
-  const specialsStats = specials ? seasonStats(specials) : { watched: 0, total: 0 };
-
-  const totalEpisodes = regularTotal + (includeSpecials ? specialsStats.total : 0);
-  const watchedCount = regularWatched + (includeSpecials ? specialsStats.watched : 0);
-  const percent =
-    totalEpisodes > 0 ? Math.min(100, Math.round((watchedCount / totalEpisodes) * 100)) : 0;
-
-  const chips: SeasonChipData[] = [
-    ...(latestFirst ? [...regularSeasons].reverse() : regularSeasons).map(s => ({
-      number: s.season_number,
-      posterPath: s.poster_path ?? posterPath,
-      isSpecial: false,
-      ...seasonStats(s),
-    })),
-    ...(specials
-      ? [
-          {
-            number: 0,
-            posterPath: specials.poster_path ?? posterPath,
-            isSpecial: true,
-            ...specialsStats,
-          },
-        ]
-      : []),
-  ];
+  if (openSeason != null && openDetail && rangeBySeason[openSeason] === undefined) {
+    setRangeBySeason({
+      ...rangeBySeason,
+      [openSeason]: pickRange(openDetail.episodes, openSeason, watched),
+    });
+  }
 
   if (!regularSeasons.length && !specials) return null;
 
-  const loadSeason = async (seasonNumber: number) => {
-    if (seasonCache[seasonNumber]) return seasonCache[seasonNumber];
-    setLoadingSeason(seasonNumber);
-    const res = await getTvSeasonAction(tmdbId, seasonNumber);
-    setLoadingSeason(null);
-    if (!res.success || !res.data) {
-      toast.error(res.error ?? t("episodes.load_error"));
-      return null;
-    }
-    setSeasonCache(prev => ({ ...prev, [seasonNumber]: res.data! }));
-    return res.data;
+  const numberOf = ({ season, episode }: EpisodeRef) =>
+    displayEpisodeNumber(season, episode, offsets, absolute);
+
+  const seasonName = (season: number) =>
+    season === 0 ? t("episodes.specials") : t("episodes.season_label", { number: season });
+
+  const statsOf = (season: TvSeasonSummary) => {
+    const total = season.episode_count ?? cache[season.season_number]?.episodes.length ?? 0;
+    const done = countWatched(watched, season.season_number);
+    return { watched: total > 0 ? Math.min(done, total) : done, total };
   };
 
-  const handleSelectSeason = async (seasonNumber: number) => {
-    if (openSeason === seasonNumber) {
-      setOpenSeason(null);
-      return;
-    }
-    setOpenSeason(seasonNumber);
-    await loadSeason(seasonNumber);
+  const specialsStats = specials ? statsOf(specials) : { watched: 0, total: 0 };
+  const overall = regularSeasons.map(statsOf).concat(includeSpecials ? [specialsStats] : []);
+  const totalEpisodes = overall.reduce((sum, s) => sum + s.total, 0);
+  const watchedCount = overall.reduce((sum, s) => sum + s.watched, 0);
+  const percent = totalEpisodes > 0 ? Math.round((watchedCount / totalEpisodes) * 100) : 0;
+
+  const chips: SeasonChipData[] = [
+    ...(latestFirst ? [...regularSeasons].reverse() : regularSeasons),
+    ...(specials ? [specials] : []),
+  ].map(s => ({
+    number: s.season_number,
+    posterPath: s.poster_path ?? posterPath,
+    isSpecial: s.season_number === 0,
+    ...statsOf(s),
+  }));
+
+  const handlersFor = (kind: ActionKind): ActionHandlers => ({
+    onSaved: action => {
+      if (kind.type === "major") {
+        showUndoToast(`episodes-${action.id}`, kind.label, t("episodes.undo"), () => {
+          store.undo(action, handlersFor({ type: "undo" }));
+        });
+        return;
+      }
+      if (kind.type === "single") {
+        toast.success(singleMessage(action), { id: "episodes-single", duration: 4000 });
+        return;
+      }
+      toast.success(t("episodes.progress_saved"), { duration: 4000 });
+    },
+    onFailed: action => {
+      toast.error(t("episodes.save_failed", { count: action.keys.length }), {
+        id: `episodes-failed-${action.id}`,
+        duration: 10_000,
+        action: {
+          label: t("episodes.retry"),
+          onClick: () => {
+            store.retry(action, handlersFor(kind));
+          },
+        },
+      });
+    },
+  });
+
+  const singleMessage = (action: ProgressAction) =>
+    t(action.watched ? "episodes.single_marked" : "episodes.single_unmarked", {
+      number: numberOf(parseKey(action.keys[0])),
+    });
+
+  const save = (refs: EpisodeRef[], mark: boolean, kind: ActionKind) => {
+    store.apply(
+      refs.map(ref => epKey(ref.season, ref.episode)),
+      mark,
+      handlersFor(kind),
+    );
   };
 
-  const handleToggleEpisode = (season: number, episode: number) => {
+  const markWithEarlier = ({ target, earlier }: GapPrompt) => {
+    const batch = [...earlier, target];
+    save(batch, true, {
+      type: "major",
+      label: t("episodes.marked_with_earlier", { count: batch.length }),
+    });
+  };
+
+  const findEarlierUnwatched = async (target: EpisodeRef): Promise<EpisodeRef[] | null> => {
+    const earlier: EpisodeRef[] = [];
+    for (const season of regularSeasons) {
+      const number = season.season_number;
+      if (number > target.season) break;
+      if (number < target.season && isSeasonFull(store.getSnapshot(), season)) continue;
+      const detail = await load(number);
+      if (!detail) return null;
+      const current = store.getSnapshot();
+      for (const ep of detail.episodes) {
+        if (number === target.season && ep.episode_number >= target.episode) continue;
+        if (!isAired(ep.air_date) || current.has(epKey(number, ep.episode_number))) continue;
+        earlier.push({ season: number, episode: ep.episode_number });
+      }
+    }
+    return earlier;
+  };
+
+  const toggleEpisode = async (season: number, episode: number) => {
     if (!hasStatus) {
       toast.error(t("episodes.need_status"));
       return;
     }
 
+    const target = { season, episode };
     const key = epKey(season, episode);
-    const wasWatched = watched.has(key);
-    const next = new Set(watched);
-    if (wasWatched) next.delete(key);
-    else next.add(key);
-    setWatched(next);
+    if (store.getSnapshot().has(key)) {
+      save([target], false, { type: "single" });
+      return;
+    }
+    if (season === 0 || gapMode === "only") {
+      save([target], true, { type: "single" });
+      return;
+    }
 
-    startTransition(async () => {
-      const res = await toggleEpisodeWatched({
-        tmdbId,
-        season,
-        episode,
-        title,
-        posterPath,
+    setDetecting(prev => new Set(prev).add(key));
+    const earlier = await findEarlierUnwatched(target);
+    setDetecting(prev => {
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+
+    if (!earlier) {
+      toast.error(t("episodes.load_error"));
+      return;
+    }
+    if (!earlier.length) {
+      save([target], true, { type: "single" });
+      return;
+    }
+    if (gapMode === "all") {
+      markWithEarlier({ target, earlier });
+      return;
+    }
+    setRememberGap(false);
+    setGapPrompt({ target, earlier });
+  };
+
+  const resolveGapPrompt = (mode: "only" | "all") => {
+    if (!gapPrompt) return;
+    if (rememberGap) {
+      setGapMode(mode);
+      void updateEpisodePreferences({ gapMode: mode }).then(res => {
+        if (!res.success) toast.error(t("episodes.preference_failed"));
       });
-      if (res.error) {
-        setWatched(watched);
-        toast.error(res.error);
-        return;
-      }
-      if (res.watchedEpisodes) {
-        setWatched(new Set(res.watchedEpisodes.map(e => epKey(e.season, e.episode))));
-      }
+    }
+    setGapPrompt(null);
+    if (mode === "all") markWithEarlier(gapPrompt);
+    else save([gapPrompt.target], true, { type: "single" });
+  };
+
+  const persistPreference = async (
+    request: Promise<{ success: boolean }>,
+    rollback: () => void,
+  ) => {
+    const res = await request.catch(() => ({ success: false }));
+    if (res.success) return;
+    rollback();
+    toast.error(t("episodes.preference_failed"));
+  };
+
+  const changeLatestFirst = (next: boolean) => {
+    setLatestFirst(next);
+    void persistPreference(updateEpisodePreferences({ latestFirst: next }), () =>
+      setLatestFirst(!next),
+    );
+  };
+
+  const changeAbsolute = (next: boolean) => {
+    setAbsolute(next);
+    void persistPreference(updateShowPreferences({ tmdbId, absoluteNumbering: next }), () =>
+      setAbsolute(!next),
+    );
+  };
+
+  const changeIncludeSpecials = (next: boolean) => {
+    setIncludeSpecials(next);
+    void persistPreference(updateShowPreferences({ tmdbId, includeSpecials: next }), () =>
+      setIncludeSpecials(!next),
+    );
+  };
+
+  const resetRange = (season: number) => {
+    setRangeBySeason(prev => {
+      const next = { ...prev };
+      delete next[season];
+      return next;
     });
   };
 
-  const handleMarkSeason = async (seasonNumber: number, markWatched: boolean) => {
+  const selectSeason = (season: number) => {
+    if (season !== openSeason) resetRange(season);
+    setOpenSeason(season);
+    void load(season);
+  };
+
+  const toggleSeason = async (season: number, mark: boolean) => {
     if (!hasStatus) {
       toast.error(t("episodes.need_status"));
       return;
     }
-
-    setBusySeason(seasonNumber);
-    const detail = seasonCache[seasonNumber] ?? (await loadSeason(seasonNumber));
-    if (!detail) {
-      setBusySeason(null);
+    if (!mark) {
+      setClearPrompt(season);
       return;
     }
 
-    const episodeNumbers = detail.episodes.map(e => e.episode_number);
-    const next = new Set(watched);
-    for (const ep of episodeNumbers) {
-      const key = epKey(seasonNumber, ep);
-      if (markWatched) next.add(key);
-      else next.delete(key);
+    setBusySeason(season);
+    const detail = await load(season);
+    setBusySeason(null);
+    if (!detail) {
+      toast.error(t("episodes.load_error"));
+      return;
     }
-    setWatched(next);
-
-    startTransition(async () => {
-      const res = await setSeasonWatched({
-        tmdbId,
-        season: seasonNumber,
-        episodes: episodeNumbers,
-        watched: markWatched,
-        title,
-        posterPath,
-      });
-      setBusySeason(null);
-      if (res.error) {
-        setWatched(watched);
-        toast.error(res.error);
-        return;
-      }
-      if (res.watchedEpisodes) {
-        setWatched(new Set(res.watchedEpisodes.map(e => epKey(e.season, e.episode))));
-      }
-      toast.success(markWatched ? t("episodes.season_marked") : t("episodes.season_cleared"));
-    });
-  };
-
-  /** First unwatched episode in the currently open season (or null). */
-  const nextUnwatched = useMemo(() => {
-    if (openSeason == null) return null;
-    const detail = seasonCache[openSeason];
-    if (!detail) return null;
-    for (const ep of detail.episodes) {
-      if (!watched.has(epKey(openSeason, ep.episode_number))) {
-        return ep;
-      }
-    }
-    return null;
-  }, [openSeason, seasonCache, watched]);
-
-  const openStats =
-    openSeason == null
-      ? null
-      : (() => {
-          const season = seasons.find(s => s.season_number === openSeason);
-          return season ? seasonStats(season) : null;
-        })();
-
-  const openLabel =
-    openSeason === null
-      ? null
-      : openSeason === 0
-        ? t("episodes.specials")
-        : t("episodes.season_label", { number: openSeason });
-
-  const renderEpisodeRow = (seasonNumber: number, ep: TvEpisode) => {
-    const isWatched = watched.has(epKey(seasonNumber, ep.episode_number));
-    const spoiler = isSpoiler(seasonNumber, ep.episode_number);
-    const still = posterUrl(ep.still_path, "w185");
-    const shownNumber = displayEpisodeNumber(
-      seasonNumber,
-      ep.episode_number,
-      absoluteOffsets,
-      absoluteNumbering,
-    );
-    const air = formatAirDate(ep.air_date);
-    const runtime = formatRuntime(ep.runtime);
-    const rating =
-      typeof ep.vote_average === "number" && ep.vote_average > 0
-        ? ep.vote_average.toFixed(1)
-        : null;
-
-    const metaParts = [air, runtime, rating ? `${rating}` : null].filter(Boolean);
-
-    return (
-      <li key={ep.id}>
-        <div
-          className={cn(
-            "group flex w-full items-center gap-3 rounded-lg px-2 py-2.5 transition-colors",
-            "hover:bg-muted/40",
-            isWatched && "opacity-80",
-          )}
-        >
-          {/* Dedicated tracking control — larger hit area */}
-          <button
-            type='button'
-            disabled={isPending || !hasStatus}
-            onClick={() => handleToggleEpisode(seasonNumber, ep.episode_number)}
-            aria-label={isWatched ? "Mark as unwatched" : "Mark as watched"}
-            aria-pressed={isWatched}
-            className={cn(
-              "flex size-8 shrink-0 items-center justify-center rounded-full border transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              isWatched
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground",
-              !hasStatus && "cursor-not-allowed opacity-50",
-            )}
-          >
-            {isWatched ? <Check className='size-3.5' strokeWidth={2.5} /> : null}
-          </button>
-
-          {/* Still */}
-          <div className='relative hidden h-14 w-[100px] shrink-0 overflow-hidden rounded-md bg-muted sm:block'>
-            <MediaImage
-              src={still}
-              alt=''
-              variant='thumb'
-              imgClassName={spoiler ? "scale-110 blur-lg" : undefined}
-            />
-          </div>
-
-          {/* Content */}
-          <div className='min-w-0 flex-1'>
-            <div className='flex items-start justify-between gap-3'>
-              <div className='min-w-0'>
-                <p className='text-[11px] font-medium tracking-wide text-muted-foreground tabular-nums uppercase'>
-                  {seasonNumber === 0
-                    ? `Special · E${shownNumber}`
-                    : absoluteNumbering
-                      ? `E${shownNumber}`
-                      : `S${String(seasonNumber).padStart(2, "0")} · E${String(ep.episode_number).padStart(2, "0")}`}
-                </p>
-                {spoiler ? (
-                  <button
-                    type='button'
-                    onClick={() =>
-                      setRevealed(prev => new Set(prev).add(epKey(seasonNumber, ep.episode_number)))
-                    }
-                    className='mt-0.5 flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground'
-                  >
-                    <Eye className='size-3.5' />
-                    {t("spoilers.reveal_title")}
-                  </button>
-                ) : (
-                  <p className='mt-0.5 truncate text-sm font-medium leading-snug'>
-                    {ep.name || `Episode ${ep.episode_number}`}
-                  </p>
-                )}
-                {metaParts.length > 0 ? (
-                  <p className='mt-0.5 truncate text-xs text-muted-foreground'>
-                    {metaParts.join(" · ")}
-                  </p>
-                ) : null}
-              </div>
-
-              {isWatched ? (
-                <span className='mt-0.5 shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium tracking-wide text-primary uppercase'>
-                  Watched
-                </span>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      </li>
+    save(
+      detail.episodes
+        .filter(ep => isAired(ep.air_date))
+        .map(ep => ({ season, episode: ep.episode_number })),
+      true,
+      { type: "major", label: t("episodes.season_marked") },
     );
   };
 
-  const renderEpisodes = (seasonNumber: number) => {
-    const detail = seasonCache[seasonNumber];
-    const loading = loadingSeason === seasonNumber;
-
-    if (loading && !detail) {
-      return (
-        <div className='flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground'>
-          <Loader2 className='size-4 animate-spin' />
-          {t("common.loading")}
-        </div>
-      );
-    }
-    if (!detail) return null;
-
-    return (
-      <ul className='divide-y divide-border/40'>
-        {detail.episodes.map(ep => renderEpisodeRow(seasonNumber, ep))}
-      </ul>
+  const clearSeason = (season: number) => {
+    setClearPrompt(null);
+    save(
+      [...store.getSnapshot()].map(parseKey).filter(ref => ref.season === season),
+      false,
+      { type: "major", label: t("episodes.season_cleared") },
     );
   };
+
+  const openSummary = seasons.find(s => s.season_number === openSeason);
+  const openStats = openSummary ? statsOf(openSummary) : null;
+  const openComplete = !!openSummary && isSeasonFull(watched, openSummary);
+  const nothingToMark =
+    !openComplete &&
+    !!openDetail &&
+    openDetail.episodes.every(
+      ep =>
+        !isAired(ep.air_date) || watched.has(epKey(openDetail.season_number, ep.episode_number)),
+    );
+  const nextEpisode = findNextEpisode(seasons, cache, watched);
+  const nextInOpenSeason = nextEpisode?.season === openSeason ? nextEpisode : null;
+
+  const expectedCount = openDetail?.episodes.length ?? openSummary?.episode_count ?? 8;
+  const ranges = buildRanges(expectedCount);
+  const rangeIndex = openSeason != null ? (rangeBySeason[openSeason] ?? 0) : 0;
+  const activeRange = ranges[rangeIndex] ?? ranges[0];
+  const visibleEpisodes =
+    openDetail && activeRange
+      ? openDetail.episodes.slice(activeRange.start, activeRange.end + 1)
+      : [];
+
+  const rangeLabel = (range: EpisodeRange) => {
+    const bound = (index: number) =>
+      openSeason == null
+        ? index + 1
+        : numberOf({
+            season: openSeason,
+            episode: openDetail?.episodes[index]?.episode_number ?? index + 1,
+          });
+    return `E${bound(range.start)}–E${bound(range.end)}`;
+  };
+
+  const selectRange = (index: number) => {
+    if (openSeason == null) return;
+    setRangeBySeason(prev => ({ ...prev, [openSeason]: index }));
+    requestAnimationFrame(() => guideRef.current?.scrollIntoView({ block: "nearest" }));
+  };
+
+  const gapRange = (refs: EpisodeRef[]) => {
+    const first = refs[0];
+    const last = refs[refs.length - 1];
+    const label = (ref: EpisodeRef) =>
+      !absolute && first.season !== last.season
+        ? `S${ref.season} E${ref.episode}`
+        : `E${numberOf(ref)}`;
+    return refs.length === 1 ? label(first) : `${label(first)}–${label(last)}`;
+  };
+
+  const gapSeasonNames = gapPrompt
+    ? [...new Set(gapPrompt.earlier.map(e => e.season))]
+        .filter(season => season !== gapPrompt.target.season)
+        .map(seasonName)
+    : [];
 
   return (
     <section className='mx-auto max-w-6xl space-y-5 px-4 py-10 sm:px-6'>
-      {/* Section header */}
-      <div className='flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between'>
-        <div>
-          <h2 className='text-xl font-semibold tracking-tight'>{t("episodes.title")}</h2>
-          <p className='mt-0.5 text-sm text-muted-foreground'>
-            {hasStatus
-              ? t("episodes.subtitle", { watched: watchedCount, total: totalEpisodes })
-              : t("episodes.need_status")}
-          </p>
-        </div>
-        {totalEpisodes > 0 && (
-          <p className='text-sm font-medium tabular-nums text-muted-foreground'>{percent}%</p>
-        )}
+      <div className='flex items-start justify-between gap-4'>
+        <h2 className='text-xl font-semibold tracking-tight'>{t("episodes.title")}</h2>
+        <div className='flex min-h-8 min-w-0 justify-end'>{social}</div>
       </div>
 
-      {totalEpisodes > 0 && (
-        <div className='h-1.5 overflow-hidden rounded-full bg-muted'>
-          <div
-            className='h-full rounded-full bg-primary transition-[width] duration-300'
-            style={{ width: `${percent}%` }}
-          />
-        </div>
-      )}
+      <p className='-mt-3 text-sm text-muted-foreground'>
+        {hasStatus
+          ? t("episodes.subtitle", { watched: watchedCount, total: totalEpisodes })
+          : t("episodes.need_status")}
+      </p>
 
-      {/* Preference controls — grouped by responsibility */}
-      <div className='flex flex-wrap items-center gap-2'>
-        <span className='mr-1 hidden text-xs font-medium text-muted-foreground sm:inline'>
-          Display
-        </span>
-        <Button
-          type='button'
-          size='sm'
-          variant={latestFirst ? "secondary" : "outline"}
-          aria-pressed={latestFirst}
-          onClick={() => setLatestFirst(!latestFirst)}
-        >
-          <ArrowDownUp className='size-3.5' />
-          {t("episodes.reverse_order")}
-        </Button>
-        <Button
-          type='button'
-          size='sm'
-          variant={absoluteNumbering ? "secondary" : "outline"}
-          aria-pressed={absoluteNumbering}
-          onClick={() => setAbsoluteNumbering(!absoluteNumbering)}
-        >
-          <Hash className='size-3.5' />
-          {t("episodes.absolute_numbering")}
-        </Button>
-        <Button
-          type='button'
-          size='sm'
-          variant={hideSpoilers ? "secondary" : "outline"}
-          aria-pressed={hideSpoilers}
-          onClick={() => {
-            setRevealed(new Set());
-            setHideSpoilers(!hideSpoilers);
-          }}
-        >
-          <EyeOff className='size-3.5' />
-          {t("spoilers.hide_toggle")}
-        </Button>
+      <div className='flex flex-wrap items-center gap-3'>
+        <p className='text-sm font-medium text-foreground tabular-nums'>{percent}%</p>
         {specials ? (
-          <Button
+          <button
             type='button'
-            size='sm'
-            variant={includeSpecials ? "secondary" : "outline"}
             aria-pressed={includeSpecials}
-            onClick={() => setIncludeSpecials(!includeSpecials)}
+            onClick={() => changeIncludeSpecials(!includeSpecials)}
+            className={toggleClass(includeSpecials)}
           >
-            <Sparkles className='size-3.5' />
+            {includeSpecials ? <Check className='size-3.5 shrink-0' strokeWidth={2.5} /> : null}
             {t("episodes.include_specials")}
-          </Button>
+          </button>
         ) : null}
+      </div>
+
+      <div className='h-1.5 overflow-hidden rounded-full bg-muted'>
+        <div
+          className='h-full rounded-full bg-primary transition-[width] duration-300'
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+
+      <div className='flex items-center'>
+        <button
+          type='button'
+          aria-pressed={latestFirst}
+          onClick={() => changeLatestFirst(!latestFirst)}
+          className={toggleClass(latestFirst)}
+        >
+          {latestFirst ? (
+            <Check className='size-3.5 shrink-0' strokeWidth={2.5} />
+          ) : (
+            <ArrowDownUp className='size-3.5 shrink-0 opacity-70' />
+          )}
+          {t("episodes.reverse_order")}
+        </button>
       </div>
 
       <SeasonStrip
         items={chips}
         selected={openSeason}
         busySeason={busySeason}
-        onSelect={handleSelectSeason}
-        onToggleComplete={handleMarkSeason}
+        disabled={!hasStatus}
+        onSelect={selectSeason}
+        onToggleComplete={toggleSeason}
+        onPrefetch={season => void load(season)}
       />
 
-      {/* Open season panel */}
       {openSeason !== null ? (
-        <div className='overflow-hidden rounded-xl border border-border/60 bg-card/40'>
-          {/* Season context bar */}
-          <div className='flex flex-col gap-3 border-b border-border/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between'>
-            <div className='min-w-0'>
-              <p className='text-sm font-semibold tracking-tight'>{openLabel}</p>
-              {openStats ? (
-                <p className='mt-0.5 text-xs text-muted-foreground tabular-nums'>
-                  {openStats.watched} of {openStats.total || "—"} watched
-                  {openStats.total > 0
-                    ? ` · ${Math.min(100, Math.round((openStats.watched / openStats.total) * 100))}%`
-                    : null}
-                </p>
-              ) : null}
-            </div>
+        <div
+          ref={guideRef}
+          className='overflow-hidden rounded-xl border border-border/60 bg-card/40'
+        >
+          <div className='flex flex-col gap-3 border-b border-border/50 px-4 py-3'>
+            <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
+              <div className='min-w-0'>
+                <p className='text-sm font-semibold tracking-tight'>{seasonName(openSeason)}</p>
+                {openStats ? (
+                  <p className='mt-0.5 text-xs text-muted-foreground tabular-nums'>
+                    {t("episodes.season_progress", {
+                      watched: openStats.watched,
+                      total: openStats.total,
+                    })}
+                    {openStats.total > 0
+                      ? ` · ${Math.round((openStats.watched / openStats.total) * 100)}%`
+                      : null}
+                  </p>
+                ) : null}
+              </div>
 
-            <div className='flex flex-wrap items-center gap-2'>
-              {nextUnwatched ? (
+              <div className='flex flex-wrap items-center gap-2'>
+                {nextInOpenSeason ? (
+                  <Button
+                    type='button'
+                    size='sm'
+                    variant='secondary'
+                    disabled={!hasStatus}
+                    onClick={() => {
+                      resetRange(nextInOpenSeason.season);
+                      void toggleEpisode(nextInOpenSeason.season, nextInOpenSeason.episode);
+                    }}
+                  >
+                    <Check className='size-3.5' />
+                    {t("episodes.mark_episode", { number: numberOf(nextInOpenSeason) })}
+                  </Button>
+                ) : null}
+
                 <Button
                   type='button'
                   size='sm'
-                  variant='secondary'
-                  disabled={!hasStatus || isPending}
-                  onClick={() => handleToggleEpisode(openSeason, nextUnwatched.episode_number)}
+                  variant='outline'
+                  disabled={!hasStatus || nothingToMark || busySeason === openSeason}
+                  onClick={() => void toggleSeason(openSeason, !openComplete)}
                 >
-                  <Play className='size-3.5' />
-                  Next · E
-                  {displayEpisodeNumber(
-                    openSeason,
-                    nextUnwatched.episode_number,
-                    absoluteOffsets,
-                    absoluteNumbering,
+                  {busySeason === openSeason ? (
+                    <Loader2 className='size-3.5 animate-spin' />
+                  ) : (
+                    <Check className='size-3.5' />
                   )}
+                  {openComplete ? t("episodes.clear_season") : t("episodes.mark_season")}
                 </Button>
-              ) : null}
 
-              <Button
-                type='button'
-                size='sm'
-                variant='outline'
-                disabled={!hasStatus || busySeason === openSeason}
-                onClick={() =>
-                  handleMarkSeason(
-                    openSeason,
-                    !(openStats && openStats.total > 0 && openStats.watched >= openStats.total),
-                  )
-                }
-              >
-                {busySeason === openSeason ? (
-                  <Loader2 className='size-3.5 animate-spin' />
-                ) : (
-                  <Check className='size-3.5' />
-                )}
-                {openStats && openStats.total > 0 && openStats.watched >= openStats.total
-                  ? t("episodes.clear_season")
-                  : t("episodes.mark_season")}
-              </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    {t("episodes.view_menu")}
+                    <ChevronDown className='size-3.5 opacity-70' />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align='end' className='w-56'>
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>{t("episodes.view_menu")}</DropdownMenuLabel>
+                      <DropdownMenuCheckboxItem
+                        checked={absolute}
+                        onCheckedChange={checked => changeAbsolute(!!checked)}
+                      >
+                        <Hash className='size-3.5' />
+                        {t("episodes.absolute_numbering")}
+                      </DropdownMenuCheckboxItem>
+                      <DropdownMenuCheckboxItem
+                        checked={hideSpoilers}
+                        onCheckedChange={checked => {
+                          setRevealed(new Set());
+                          setSpoilerOverride(!!checked);
+                        }}
+                      >
+                        <EyeOff className='size-3.5' />
+                        {t("spoilers.hide_toggle")}
+                      </DropdownMenuCheckboxItem>
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
+
+            {expectedCount > RANGE_FULL_MAX && ranges.length <= 4 ? (
+              <div className='flex flex-wrap gap-1'>
+                {ranges.map(range => (
+                  <button
+                    key={range.index}
+                    type='button'
+                    aria-pressed={rangeIndex === range.index}
+                    onClick={() => selectRange(range.index)}
+                    className={cn(toggleClass(rangeIndex === range.index), "py-1 tabular-nums")}
+                  >
+                    {rangeLabel(range)}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {ranges.length > 4 ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  className={cn(buttonVariants({ variant: "outline", size: "sm" }), "self-start")}
+                >
+                  {activeRange ? rangeLabel(activeRange) : t("episodes.range")}
+                  <ChevronDown className='size-3.5 opacity-70' />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='start' className='max-h-72 overflow-y-auto'>
+                  {ranges.map(range => (
+                    <DropdownMenuCheckboxItem
+                      key={range.index}
+                      checked={rangeIndex === range.index}
+                      onCheckedChange={() => selectRange(range.index)}
+                    >
+                      {rangeLabel(range)}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
           </div>
 
-          <div className='px-2 py-1 sm:px-3'>{renderEpisodes(openSeason)}</div>
+          <div className='px-2 py-1 sm:px-3'>
+            {openDetail ? (
+              <ul className='divide-y divide-border/40'>
+                {visibleEpisodes.map(ep => {
+                  const ref = { season: openSeason, episode: ep.episode_number };
+                  const key = epKey(ref.season, ref.episode);
+                  return (
+                    <EpisodeRow
+                      key={ep.id}
+                      episode={ep}
+                      number={numberOf(ref)}
+                      watched={watched.has(key) || detecting.has(key)}
+                      hidden={hideSpoilers && !watched.has(key) && !revealed.has(key)}
+                      showRating={showRatings}
+                      disabled={!hasStatus || detecting.has(key)}
+                      onToggle={() => void toggleEpisode(ref.season, ref.episode)}
+                      onReveal={() => setRevealed(prev => new Set(prev).add(key))}
+                    />
+                  );
+                })}
+              </ul>
+            ) : failed.has(openSeason) ? (
+              <div className='flex h-[72px] items-center justify-center gap-3 text-sm text-muted-foreground'>
+                {t("episodes.load_error")}
+                <Button type='button' size='sm' variant='outline' onClick={() => load(openSeason)}>
+                  {t("episodes.retry")}
+                </Button>
+              </div>
+            ) : (
+              <EpisodePlaceholders
+                count={expectedCount > RANGE_FULL_MAX ? RANGE_SIZE : expectedCount}
+              />
+            )}
+          </div>
         </div>
+      ) : null}
+
+      {gapPrompt ? (
+        <EpisodeDialog
+          title={t("episodes.gap_title")}
+          onClose={() => setGapPrompt(null)}
+          description={
+            <>
+              <p>
+                {t("episodes.gap_body", {
+                  count: gapPrompt.earlier.length,
+                  range: gapRange(gapPrompt.earlier),
+                })}
+              </p>
+              {gapSeasonNames.length ? (
+                <p className='text-xs'>{gapSeasonNames.join(", ")}</p>
+              ) : null}
+            </>
+          }
+        >
+          <label className='mt-4 flex items-center gap-2 text-xs text-muted-foreground'>
+            <input
+              type='checkbox'
+              checked={rememberGap}
+              onChange={e => setRememberGap(e.target.checked)}
+              className='size-3.5 rounded border'
+            />
+            {t("episodes.gap_remember")}
+          </label>
+          <div className='mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end'>
+            <Button type='button' variant='ghost' size='sm' onClick={() => setGapPrompt(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              onClick={() => resolveGapPrompt("only")}
+            >
+              {t("episodes.gap_only")}
+            </Button>
+            <Button type='button' size='sm' onClick={() => resolveGapPrompt("all")}>
+              {t("episodes.gap_all")}
+            </Button>
+          </div>
+        </EpisodeDialog>
+      ) : null}
+
+      {clearPrompt != null ? (
+        <EpisodeDialog
+          title={t("episodes.clear_confirm_title")}
+          description={<p>{t("episodes.clear_confirm_body")}</p>}
+          onClose={() => setClearPrompt(null)}
+        >
+          <div className='mt-4 flex justify-end gap-2'>
+            <Button type='button' variant='outline' size='sm' onClick={() => setClearPrompt(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type='button' size='sm' onClick={() => clearSeason(clearPrompt)}>
+              {t("episodes.clear_season")}
+            </Button>
+          </div>
+        </EpisodeDialog>
       ) : null}
     </section>
   );

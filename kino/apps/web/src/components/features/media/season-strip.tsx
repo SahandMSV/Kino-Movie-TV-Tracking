@@ -1,8 +1,7 @@
 "use client";
 
-import { Check, Loader2 } from "lucide-react";
+import { Check, Loader2, RotateCcw } from "lucide-react";
 import { useTranslate } from "@tolgee/react";
-import { Button } from "@/components/ui/button";
 import { MediaImage } from "@/components/common/media-image";
 import { posterUrl } from "@/lib/tmdb/config";
 import { cn } from "@/lib/utils";
@@ -30,6 +29,7 @@ type SeasonStripProps = {
   disabled?: boolean;
   onSelect: (season: number) => void;
   onToggleComplete: (season: number, nextWatched: boolean) => void;
+  onPrefetch?: (season: number) => void;
 };
 
 export function SeasonStrip({
@@ -39,6 +39,7 @@ export function SeasonStrip({
   disabled,
   onSelect,
   onToggleComplete,
+  onPrefetch,
 }: SeasonStripProps) {
   const { t } = useTranslate();
 
@@ -60,6 +61,7 @@ export function SeasonStrip({
         const actionLabel =
           state === "done" ? t("episodes.clear_season") : t("episodes.mark_season");
         const startsSpecials = item.isSpecial && index > 0;
+        const poster = posterUrl(item.posterPath, "w185");
 
         return (
           <div key={item.number} role='listitem' className='flex shrink-0 snap-start gap-3'>
@@ -67,111 +69,105 @@ export function SeasonStrip({
               <div aria-hidden className='my-2 w-px shrink-0 self-stretch bg-border/70' />
             ) : null}
 
-            <div className='relative w-28 shrink-0'>
+            <div
+              className='group/season relative w-28 shrink-0'
+              onMouseEnter={() => onPrefetch?.(item.number)}
+              onFocusCapture={() => onPrefetch?.(item.number)}
+            >
               <button
                 type='button'
                 onClick={() => onSelect(item.number)}
                 aria-pressed={isSelected}
                 aria-label={label}
                 className={cn(
-                  "group block w-full rounded-xl text-left outline-none transition-shadow focus-visible:ring-3 focus-visible:ring-ring/50",
-                  isSelected && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+                  "block w-full rounded-xl text-left outline-none transition-colors",
+                  "focus-visible:ring-3 focus-visible:ring-ring/50",
                 )}
               >
-                <div
-                  className={cn(
-                    "relative aspect-2/3 overflow-hidden rounded-xl border bg-muted transition-colors",
-                    item.isSpecial && "border-dashed",
-                    state === "none" && "border-border/60",
-                    state === "progress" && "border-amber-500/70",
-                    state === "done" && "border-emerald-500/70",
-                    isSelected && "border-primary/80",
-                  )}
-                >
-                  <MediaImage
-                    src={posterUrl(item.posterPath, "w185")}
-                    alt=''
-                    variant='poster'
-                    imgClassName={cn(
-                      "transition-transform duration-300 group-hover:scale-105",
-                      state === "done" && "opacity-80",
-                    )}
-                  />
-
-                  {item.isSpecial ? (
-                    <span className='absolute bottom-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-white uppercase backdrop-blur-sm'>
-                      Specials
-                    </span>
+                <div className='relative aspect-[2/3] overflow-hidden rounded-xl bg-muted'>
+                  {poster ? (
+                    <MediaImage src={poster} alt='' className='h-full w-full object-cover' />
                   ) : null}
 
-                  {state === "progress" ? (
+                  {state === "done" ? (
                     <div
-                      className='absolute inset-x-0 bottom-0 h-1.5 bg-black/40'
-                      role='progressbar'
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={percent}
-                      aria-label={t("episodes.in_progress")}
+                      aria-hidden
+                      className='absolute left-0 top-0 size-0 border-t-[28px] border-r-[28px] border-t-emerald-500 border-r-transparent'
                     >
-                      <div
-                        className='h-full bg-amber-500 transition-[width] duration-300'
-                        style={{ width: `${percent}%` }}
+                      <Check
+                        className='absolute -top-[26px] left-[2px] size-3 text-white'
+                        strokeWidth={3}
                       />
                     </div>
                   ) : null}
 
-                  {state === "done" ? (
-                    <div className='absolute inset-0 flex items-center justify-center bg-black/25'>
-                      <div className='flex size-8 items-center justify-center rounded-full bg-emerald-500 text-white shadow'>
-                        <Check className='size-4' strokeWidth={2.5} />
-                      </div>
+                  {state === "progress" ? (
+                    <div className='absolute inset-x-0 bottom-0 h-1 bg-black/30'>
+                      <div
+                        className='h-full bg-amber-500 transition-[width]'
+                        style={{ width: `${percent}%` }}
+                      />
                     </div>
                   ) : null}
                 </div>
 
                 <div className='mt-2 space-y-0.5 px-0.5'>
-                  <p className='truncate text-sm font-medium'>{label}</p>
+                  <p
+                    className={cn(
+                      "truncate text-sm font-medium transition-colors",
+                      isSelected ? "text-foreground" : "text-muted-foreground",
+                    )}
+                  >
+                    {label}
+                  </p>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "mt-0.5 block h-0.5 w-6 rounded-full",
+                      isSelected ? "bg-primary" : "bg-transparent",
+                    )}
+                  />
                   <p
                     className={cn(
                       "truncate text-xs tabular-nums",
-                      state === "progress"
-                        ? "font-medium text-amber-600 dark:text-amber-400"
-                        : state === "done"
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-muted-foreground",
+                      state === "progress" && "font-medium text-amber-600 dark:text-amber-400",
+                      state === "done" && "text-emerald-600 dark:text-emerald-400",
+                      state === "none" && "text-muted-foreground",
                     )}
                   >
                     {item.total > 0
-                      ? state === "progress"
-                        ? `${item.watched} of ${item.total}`
-                        : state === "done"
-                          ? `${item.total} watched`
-                          : `${item.total} episodes`
+                      ? state === "none"
+                        ? t("episodes.episode_count", { count: item.total })
+                        : t("episodes.count_of", { watched: item.watched, total: item.total })
                       : "—"}
                   </p>
                 </div>
               </button>
 
-              <Button
+              <button
                 type='button'
-                variant='outline'
-                size='icon-xs'
                 disabled={disabled || busy}
                 aria-label={actionLabel}
                 title={actionLabel}
                 onClick={() => onToggleComplete(item.number, state !== "done")}
                 className={cn(
-                  "absolute right-1.5 top-1.5 shadow-sm backdrop-blur",
-                  state === "none" &&
-                    "border-border bg-background/80 text-muted-foreground hover:bg-background hover:text-foreground dark:bg-background/70",
-                  state === "progress" &&
-                    "border-amber-500/70 bg-amber-500/20 text-amber-600 hover:bg-amber-500/30 dark:text-amber-400",
-                  state === "done" &&
-                    "border-emerald-500 bg-emerald-500 text-white hover:border-emerald-500/80 hover:bg-emerald-500/80 dark:bg-emerald-500 dark:hover:bg-emerald-500/80",
+                  "absolute right-1.5 top-1.5 flex size-8 items-center justify-center rounded-full border shadow-sm backdrop-blur transition-opacity",
+                  "opacity-0 pointer-events-none",
+                  "group-hover/season:pointer-events-auto group-hover/season:opacity-100",
+                  "group-focus-within/season:pointer-events-auto group-focus-within/season:opacity-100",
+                  "focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50",
+                  "border-border bg-background/90 text-muted-foreground hover:text-foreground",
+                  "[@media(hover:none)]:hidden",
                 )}
               >
-                {busy ? <Loader2 className='animate-spin' /> : <Check />}
-              </Button>
+                {busy ? (
+                  <Loader2 className='size-3.5 animate-spin' />
+                ) : state === "done" ? (
+                  <RotateCcw className='size-3.5' />
+                ) : (
+                  <Check className='size-3.5' strokeWidth={2.5} />
+                )}
+              </button>
             </div>
           </div>
         );

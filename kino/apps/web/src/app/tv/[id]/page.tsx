@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { AppNavbar } from "@/components/features/home/home-nav";
@@ -8,10 +9,14 @@ import { VideosSection } from "@/components/features/media/videos-section";
 import { FloatingTracking } from "@/components/features/media/floating-tracking";
 import { RecommendationsSection } from "@/components/features/media/recommendations-section";
 import { EpisodeProgress } from "@/components/features/media/episode-progress";
-import { getTv, getMediaImages } from "@/lib/tmdb/details";
+import { getTv, getMediaImages, getTvSeason } from "@/lib/tmdb/details";
 import { getTvRecommendations } from "@/lib/tmdb/discover";
 import { getWatchEntryForMedia } from "@/lib/actions/tracking";
 import { TitleCommunity } from "@/components/features/media/title-community";
+import { getViewerId } from "@/lib/social/session";
+import { EpisodesSocialLoader } from "@/components/features/media/episodes-social-loader";
+import { getEpisodePreferences } from "@/lib/actions/episode-preferences";
+import { pickInProgressSeason } from "@/lib/episodes/logic";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -89,10 +94,27 @@ export default async function TvPage({ params }: Props) {
 
   if (!show) notFound();
 
-  const [watchEntry, recommendations] = await Promise.all([
+  const viewerId = session?.user ? await getViewerId() : null;
+
+  const [watchEntry, recommendations, preferences] = await Promise.all([
     session?.user ? getWatchEntryForMedia(tmdbId, "tv") : Promise.resolve(null),
     getTvRecommendations(tmdbId).catch(() => ({ results: [] })),
+    getEpisodePreferences(tmdbId),
   ]);
+
+  const watchedKeys = new Set(
+    (watchEntry?.watchedEpisodes ?? []).map(e => `${e.season}:${e.episode}`),
+  );
+  const initialOpenSeason = pickInProgressSeason(
+    show.seasons ?? [],
+    watchedKeys,
+    watchEntry?.status === "watched",
+  );
+
+  const initialSeason =
+    initialOpenSeason != null
+      ? await getTvSeason(tmdbId, initialOpenSeason).catch(() => null)
+      : null;
 
   const cast = show.credits?.cast ?? [];
   const crew = show.credits?.crew ?? [];
@@ -138,13 +160,21 @@ export default async function TvPage({ params }: Props) {
 
         {session?.user ? (
           <EpisodeProgress
+            key={show.id}
             tmdbId={show.id}
             title={show.name}
             posterPath={show.poster_path}
             seasons={show.seasons ?? []}
             initialWatched={watchEntry?.watchedEpisodes ?? []}
             hasStatus={!!watchEntry?.status}
-            completed={watchEntry?.status === "watched"}
+            initialSeason={initialSeason}
+            initialOpenSeason={initialOpenSeason}
+            preferences={preferences}
+            social={
+              <Suspense fallback={null}>
+                <EpisodesSocialLoader viewerId={viewerId} tmdbId={tmdbId} />
+              </Suspense>
+            }
           />
         ) : null}
 

@@ -65,6 +65,7 @@ export type TrackingActionResult = {
   rating?: number | null;
   notes?: string | null;
   watchedEpisodes?: WatchedEpisode[];
+  removedStamps?: Record<string, string | null>;
 };
 
 async function requireUserId() {
@@ -387,6 +388,108 @@ export async function setSeasonWatched(input: {
   } catch (err) {
     console.error("setSeasonWatched error:", err);
     return { error: "Could not update season progress" };
+  }
+}
+
+const bulkEpisodesSchema = z.object({
+  tmdbId: z.coerce.number().int().positive(),
+  episodes: z
+    .array(
+      z.object({
+        season: z.coerce.number().int().min(0),
+        episode: z.coerce.number().int().min(1),
+        watchedAt: z.iso.datetime().nullable().optional(),
+      }),
+    )
+    .min(1),
+  watched: z.boolean(),
+  title: z.string().min(1).max(500),
+  posterPath: z.string().nullable().optional(),
+});
+
+export async function setEpisodesWatched(input: {
+  tmdbId: number;
+  episodes: { season: number; episode: number; watchedAt?: string | null }[];
+  watched: boolean;
+  title: string;
+  posterPath?: string | null;
+}): Promise<TrackingActionResult> {
+  const userId = await requireUserId();
+  if (!userId) return { error: "You must be signed in" };
+
+  const parsed = bulkEpisodesSchema.safeParse(input);
+  if (!parsed.success) return { error: "Invalid episode data" };
+
+  const { tmdbId, episodes, watched, title, posterPath } = parsed.data;
+
+  try {
+    await connectMongoose();
+
+    const existing = await WatchEntry.findOne({ userId, tmdbId, mediaType: "tv" }).lean();
+    if (!existing) {
+      return { error: "Save this title before tracking episodes" };
+    }
+
+    const current = uniqueEpisodes(toPlainEpisodes(existing.watchedEpisodes));
+    const keys = new Set(episodes.map(e => `${e.season}:${e.episode}`));
+    let next: WatchedEpisode[];
+    if (watched) {
+      next = uniqueEpisodes([
+        ...current,
+        ...episodes.map(({ season, episode }) => ({ season, episode })),
+      ]);
+    } else {
+      next = current.filter(e => !keys.has(`${e.season}:${e.episode}`));
+    }
+
+    const shouldPromote = existing.status === "dropped";
+
+    const stored = (existing.watchedEpisodes ?? []) as StoredEpisode[];
+    const restored = episodes
+      .filter(e => e.watchedAt !== undefined && !current.some(c => episodeKey(c) === episodeKey(e)))
+      .map(e => ({
+        season: e.season,
+        episode: e.episode,
+        watchedAt: e.watchedAt ? new Date(e.watchedAt) : null,
+      }));
+    const removedStamps = watched
+      ? undefined
+      : Object.fromEntries(
+          stored
+            .filter(e => keys.has(episodeKey(e)))
+            .map(e => [episodeKey(e), e.watchedAt ? new Date(e.watchedAt).toISOString() : null]),
+        );
+
+    const entry = await WatchEntry.findOneAndUpdate(
+      { userId, tmdbId, mediaType: "tv" },
+      {
+        $set: {
+          watchedEpisodes: stampEpisodes(next, [...stored, ...restored]),
+          title,
+          posterPath: posterPath ?? (existing.posterPath as string | null) ?? null,
+          ...(shouldPromote ? { status: "plan_to_watch" as WatchStatus, watchedAt: null } : {}),
+        },
+      },
+      { new: true },
+    ).lean();
+
+    await syncEpisodeActivity(userId, tmdbId, entry!.watchedEpisodes);
+
+    revalidatePath(`/tv/${tmdbId}`);
+    revalidatePath("/progress");
+    revalidatePath("/watchlist");
+
+    return {
+      success: true,
+      status: entry!.status as WatchStatus,
+      rating: (entry!.rating as number | null) ?? null,
+      notes: (entry!.notes as string | null) ?? null,
+      watchedEpisodes: toPlainEpisodes(entry!.watchedEpisodes),
+      removedStamps,
+    };
+  } catch (err) {
+    console.error("setEpisodesWatched error:", err);
+    return { error: "Could not update episode progress" };
   }
 }
 
